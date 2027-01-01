@@ -438,7 +438,7 @@
 
   function getGoogleSearchUrl(word) {
     const url = new URL('https://google.com');
-    url.searchParams.set('q', word.toLowerCase());
+    url.searchParams.set('q', `${word.toLowerCase()} meaning and pronunciation`);
     return url.toString();
   }
 
@@ -821,7 +821,7 @@
     document.getElementById('modalAudioBtns').innerHTML = `
       <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-US')">🔊 US</button>
       <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-GB')">🔊 UK</button>
-      <a class="google-link" href="${getGoogleSearchUrl(item.word)}" target="_blank" rel="noopener noreferrer">Google ↗</a>
+      <a class="google-link" href="${getGoogleSearchUrl(item.word)}" target="_blank" rel="noopener noreferrer" title="Search meaning & pronunciation on Google">Google ↗</a>
     `;
     document.getElementById('modalBodyContent').innerHTML = `<div class="loading-spinner">Fetching live meaning & usage examples...</div>`;
     document.getElementById('wordModal').classList.add('open');
@@ -958,7 +958,7 @@
               <span class="word-link" onclick="openWordModal(${item.id})" title="Click for meaning & usage">
                 ${item.word}
               </span>
-              <a class="google-link" href="${getGoogleSearchUrl(item.word)}" target="_blank" rel="noopener noreferrer" title="Search on Google">
+              <a class="google-link" href="${getGoogleSearchUrl(item.word)}" target="_blank" rel="noopener noreferrer" title="Search meaning & pronunciation on Google">
                 Google ↗
               </a>
             </div>
