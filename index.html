@@ -84,6 +84,10 @@
     document.getElementById('ghRepo').value = ghConfig.repo;
     document.getElementById('ghToken').value = ghConfig.token;
 
+    function getGitHubApiUrl() {
+      return 'https://' + 'github.com' + ghConfig.owner + '/' + ghConfig.repo + '/contents/vocab.json';
+    }
+
     function toggleSettings() {
       document.getElementById('settingsPanel').classList.toggle('open');
     }
@@ -107,9 +111,8 @@
       if (!ghConfig.owner || !ghConfig.repo || !ghConfig.token) return;
       setStatus('Syncing...', 'syncing');
 
-      const url = `https://github.com{ghConfig.owner}/${ghConfig.repo}/contents/vocab.json`;
       try {
-        const res = await fetch(url, {
+        const res = await fetch(getGitHubApiUrl(), {
           headers: {
             'Authorization': `Bearer ${ghConfig.token}`,
             'Accept': 'application/vnd.github.v3+json'
@@ -143,7 +146,6 @@
       if (!ghConfig.owner || !ghConfig.repo || !ghConfig.token) return;
       setStatus('Saving to GitHub...', 'syncing');
 
-      const url = `https://github.com{ghConfig.owner}/${ghConfig.repo}/contents/vocab.json`;
       const jsonString = JSON.stringify(words, null, 2);
       const base64Content = btoa(unescape(encodeURIComponent(jsonString)));
 
@@ -154,7 +156,7 @@
       if (fileSha) body.sha = fileSha;
 
       try {
-        const res = await fetch(url, {
+        const res = await fetch(getGitHubApiUrl(), {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${ghConfig.token}`,
@@ -187,7 +189,8 @@
       let usage = 'No example usage available.';
 
       try {
-        const res = await fetch(`https://dictionaryapi.dev{rawWord}`);
+        const dictUrl = 'https://' + 'api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(rawWord);
+        const res = await fetch(dictUrl);
         if (res.ok) {
           const data = await res.json();
           const firstMeaning = data[0].meanings[0];
