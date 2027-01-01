@@ -115,8 +115,8 @@
     .btn-primary:hover { background: #4a35e0; }
     .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    /* Spellcheck Suggestion Bar */
-    .suggestion-bar {
+    /* Notice / Spellcheck / Duplicate Banner */
+    .notice-bar {
       display: none;
       align-items: center;
       flex-wrap: wrap;
@@ -130,7 +130,12 @@
       font-size: 12.5px;
       flex-shrink: 0;
     }
-    .suggestion-bar.open { display: flex; }
+    .notice-bar.open { display: flex; }
+    .notice-bar.info {
+      background: #eef2ff;
+      border-color: #c7d2fe;
+      color: #3730a3;
+    }
     .suggestion-chip {
       background: #ffffff;
       border: 1px solid #f59e0b;
@@ -142,11 +147,19 @@
       cursor: pointer;
     }
     .suggestion-chip:hover { background: #f59e0b; color: #ffffff; }
-    .suggestion-dismiss {
+    .notice-bar.info .suggestion-chip {
+      border-color: #6366f1;
+      color: #4338ca;
+    }
+    .notice-bar.info .suggestion-chip:hover {
+      background: #4f46e5;
+      color: #ffffff;
+    }
+    .notice-dismiss {
       margin-left: auto;
       background: none;
       border: none;
-      color: #92400e;
+      color: inherit;
       cursor: pointer;
       font-size: 13px;
       padding: 2px 6px;
@@ -194,6 +207,13 @@
     }
     tbody tr:last-child td { border-bottom: none; }
     tbody tr:hover { background: #f8fafc; }
+    tbody tr.highlight-row {
+      animation: rowFlash 1.8s ease-out;
+    }
+    @keyframes rowFlash {
+      0% { background-color: #fef08a; }
+      100% { background-color: transparent; }
+    }
 
     .word-cell-flex {
       display: flex;
@@ -350,6 +370,36 @@
       white-space: nowrap;
     }
 
+    /* Undo Delete Toast */
+    .undo-toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: #ffffff;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2);
+      z-index: 1100;
+    }
+    .undo-toast.open { display: flex; }
+    .btn-undo {
+      background: #5b46f6;
+      color: #ffffff;
+      border: none;
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-undo:hover { background: #4a35e0; }
+
     /* Mobile Responsive Overrides */
     @media (max-width: 640px) {
       body { padding: 8px 8px; }
@@ -486,12 +536,11 @@
 
     <input type="text" id="searchInput" class="search-input" placeholder="Search word..." oninput="resetPageAndRender()">
 
-    <!-- Dynamically populated based on existing ratings in current tab -->
     <select id="ratingFilter" onchange="resetPageAndRender()" style="display:none;"></select>
   </div>
 
-  <!-- Autocorrect / Spelling Suggestions Bar -->
-  <div id="suggestionBar" class="suggestion-bar"></div>
+  <!-- Duplicate Alert / Spellcheck Suggestions Bar -->
+  <div id="noticeBar" class="notice-bar"></div>
 
   <!-- Fixed-Column Single-Screen Data Table -->
   <div id="tableWrapper" class="table-wrapper">
@@ -519,6 +568,12 @@
 
 </div>
 
+<!-- Undo Delete Toast -->
+<div id="undoToast" class="undo-toast">
+  <span id="undoText">Word removed</span>
+  <button class="btn-undo" onclick="undoDelete()">Undo</button>
+</div>
+
 <!-- Word Detail Popup Note Modal -->
 <div id="wordModal" class="modal-overlay" onclick="if(event.target===this) closeModal()">
   <div class="modal-card">
@@ -539,15 +594,20 @@
   let currentTab = 'learning';
   let fileSha = null;
   let currentAudioPlayer = null;
+  let highlightedWordId = null;
   const runtimeCache = {};
-
   const pinnedVisibleIds = new Set();
+
+  // Undo Delete State
+  let lastDeleted = null;
+  let undoTimer = null;
 
   // Sync Queue & Delayed Error Handling
   let syncDebounceTimer = null;
   let errorDelayTimer = null;
   let isPushing = false;
   let hasPendingPush = false;
+  let hasUnsyncedChanges = false;
 
   // Single-Screen Page State
   let currentPage = 0;
@@ -558,10 +618,34 @@
     return Math.max(5, Math.min(12, Math.floor(availableHeight / rowHeight)));
   }
 
+  // Clean input: collapse multiple spaces, strip stray punctuation/numbers, capitalize first letter
   function formatWord(str) {
-    const clean = str.trim();
+    const clean = str
+      .replace(/[^a-zA-Z\s'-]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!clean) return '';
     return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
+  }
+
+  function deduplicateWords(list) {
+    const seen = new Set();
+    const unique = [];
+    for (const item of list) {
+      const formatted = formatWord(item.word);
+      if (!formatted) continue;
+      const key = formatted.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push({
+          id: item.id || (Date.now() + Math.random()),
+          word: formatted,
+          rating: item.rating || 0,
+          done: !!item.done
+        });
+      }
+    }
+    return unique;
   }
 
   function getGoogleSearchUrl(word) {
@@ -667,23 +751,19 @@
       const data = await res.json();
       fileSha = data.sha;
       const decodedContent = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
-      const remoteWords = JSON.parse(decodedContent).map(w => ({
-        id: w.id,
-        word: formatWord(w.word),
-        rating: w.rating || 0,
-        done: !!w.done
-      }));
+      const remoteWords = deduplicateWords(JSON.parse(decodedContent));
 
       if (pushLocalAfter) {
-        const existingIds = new Set(remoteWords.map(w => w.id));
-        const newLocal = words.filter(w => !existingIds.has(w.id));
-        words = [...newLocal, ...remoteWords];
+        const existingKeys = new Set(remoteWords.map(w => w.word.toLowerCase()));
+        const newLocal = words.filter(w => !existingKeys.has(w.word.toLowerCase()));
+        words = deduplicateWords([...newLocal, ...remoteWords]);
         queueGitHubSync(true);
       } else {
         words = remoteWords;
         localStorage.setItem('vocabWords', JSON.stringify(words));
         renderTable();
       }
+      hasUnsyncedChanges = false;
       clearError();
     } catch (err) {
       console.error('Pull Error:', err);
@@ -692,14 +772,9 @@
   }
 
   function queueGitHubSync(immediate = false) {
-    const cleanPayload = words.map(w => ({
-      id: w.id,
-      word: formatWord(w.word),
-      rating: w.rating || 0,
-      done: !!w.done
-    }));
-
-    localStorage.setItem('vocabWords', JSON.stringify(cleanPayload));
+    words = deduplicateWords(words);
+    hasUnsyncedChanges = true;
+    localStorage.setItem('vocabWords', JSON.stringify(words));
     renderTable();
 
     if (!ghConfig.token) {
@@ -722,14 +797,7 @@
     isPushing = true;
     hasPendingPush = false;
 
-    const cleanPayload = words.map(w => ({
-      id: w.id,
-      word: formatWord(w.word),
-      rating: w.rating || 0,
-      done: !!w.done
-    }));
-
-    const jsonString = JSON.stringify(cleanPayload, null, 2);
+    const jsonString = JSON.stringify(words, null, 2);
     const base64Content = btoa(unescape(encodeURIComponent(jsonString)));
 
     const body = {
@@ -769,6 +837,7 @@
       } else {
         const data = await res.json();
         fileSha = data.content.sha;
+        hasUnsyncedChanges = false;
         clearError();
       }
     } catch (err) {
@@ -781,6 +850,29 @@
       }
     }
   }
+
+  // Automatically retry sync if browser comes back online
+  window.addEventListener('online', () => {
+    if (hasUnsyncedChanges && ghConfig.token) {
+      executeQueuedPush();
+    }
+  });
+
+  // Warn before closing tab if a GitHub sync is still pending
+  window.addEventListener('beforeunload', (e) => {
+    if ((isPushing || hasUnsyncedChanges) && ghConfig.token) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  // Sync across multiple open tabs on the same browser
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'vocabWords' && e.newValue) {
+      words = deduplicateWords(JSON.parse(e.newValue));
+      renderTable();
+    }
+  });
 
   function scrollToTableTop() {
     const tableEl = document.getElementById('tableWrapper');
@@ -818,21 +910,68 @@
     scrollToTableTop();
   }
 
-  function hideSuggestions() {
-    const bar = document.getElementById('suggestionBar');
-    bar.classList.remove('open');
+  function showNotice(html, isInfo = false) {
+    const bar = document.getElementById('noticeBar');
+    bar.className = 'notice-bar open' + (isInfo ? ' info' : '');
+    bar.innerHTML = `${html} <button class="notice-dismiss" onclick="hideNotice()" title="Dismiss">✕</button>`;
+  }
+
+  function hideNotice() {
+    const bar = document.getElementById('noticeBar');
+    bar.className = 'notice-bar';
     bar.innerHTML = '';
+  }
+
+  // Jump straight to an existing duplicate word in its tab & page
+  function locateExistingWord(id) {
+    hideNotice();
+    const target = words.find(w => w.id === id);
+    if (!target) return;
+
+    document.getElementById('searchInput').value = '';
+    document.getElementById('ratingFilter').value = 'all';
+    pinnedVisibleIds.clear();
+
+    const targetTab = target.done ? 'completed' : 'learning';
+    currentTab = targetTab;
+    document.getElementById('tabLearning').classList.toggle('active', targetTab === 'learning');
+    document.getElementById('tabCompleted').classList.toggle('active', targetTab === 'completed');
+
+    const tabList = words.filter(w => !!w.done === !!target.done);
+    const indexInTab = tabList.findIndex(w => w.id === id);
+    const pageSize = getRowsPerPage();
+    currentPage = indexInTab >= 0 ? Math.floor(indexInTab / pageSize) : 0;
+
+    highlightedWordId = id;
+    renderTable();
+    scrollToTableTop();
+    setTimeout(() => { highlightedWordId = null; }, 2000);
+  }
+
+  function moveExistingToLearn(id) {
+    hideNotice();
+    const target = words.find(w => w.id === id);
+    if (!target) return;
+    target.done = false;
+    // Move to top of learning list
+    words = [target, ...words.filter(w => w.id !== id)];
+    highlightedWordId = id;
+    switchTab('learning');
+    queueGitHubSync(false);
+    setTimeout(() => { highlightedWordId = null; }, 2000);
   }
 
   async function fetchSpellingSuggestions(wrongWord) {
     try {
       const dmHost = ['api', 'datamuse', 'com'].join('.');
-      const res = await fetch(`https://${dmHost}/sug?s=${encodeURIComponent(wrongWord)}&max=5`);
+      const res = await fetch(`https://${dmHost}/sug?s=${encodeURIComponent(wrongWord)}&max=6`);
       if (!res.ok) return [];
       const list = await res.json();
+      const existingKeys = new Set(words.map(w => w.word.toLowerCase()));
       return list
         .map(item => formatWord(item.word))
-        .filter(w => w.toLowerCase() !== wrongWord.toLowerCase());
+        .filter(w => w && w.toLowerCase() !== wrongWord.toLowerCase() && !existingKeys.has(w.toLowerCase()))
+        .slice(0, 5);
     } catch (e) {
       return [];
     }
@@ -935,8 +1074,29 @@
     const formattedWord = formatWord(rawText);
     if (!formattedWord) return;
 
+    // 1. Check for duplicate across BOTH Learn and Completed lists before doing anything
+    const existing = words.find(w => w.word.toLowerCase() === formattedWord.toLowerCase());
+    if (existing) {
+      if (overrideWord === null) input.value = '';
+      if (existing.done) {
+        showNotice(
+          `<span>ℹ️ <strong>"${existing.word}"</strong> is already in your <strong>Completed Words</strong> list.</span>
+           <button class="suggestion-chip" onclick="locateExistingWord(${existing.id})">View Word</button>
+           <button class="suggestion-chip" onclick="moveExistingToLearn(${existing.id})">↩ Move Back to Learn</button>`,
+          true
+        );
+      } else {
+        showNotice(
+          `<span>ℹ️ <strong>"${existing.word}"</strong> is already in your <strong>Words to Learn</strong> list.</span>
+           <button class="suggestion-chip" onclick="locateExistingWord(${existing.id})">Locate Word</button>`,
+          true
+        );
+      }
+      return;
+    }
+
     if (overrideWord === null) input.value = '';
-    hideSuggestions();
+    hideNotice();
     btn.disabled = true;
     btn.textContent = '...';
 
@@ -945,16 +1105,21 @@
 
       if (details.meanings.length === 0) {
         const suggestions = await fetchSpellingSuggestions(formattedWord);
-        const bar = document.getElementById('suggestionBar');
         if (suggestions.length > 0) {
           const chips = suggestions
             .map(s => `<button class="suggestion-chip" onclick="addWord('${s.replace(/'/g, "\\'")}')">${s}</button>`)
             .join('');
-          bar.innerHTML = `<span>⚠️ <strong>"${formattedWord}"</strong> not found. Did you mean:</span> ${chips} <button class="suggestion-dismiss" onclick="hideSuggestions()" title="Dismiss">✕</button>`;
+          showNotice(`<span>⚠️ <strong>"${formattedWord}"</strong> not found. Did you mean:</span> ${chips}`, false);
         } else {
-          bar.innerHTML = `<span>⚠️ <strong>"${formattedWord}"</strong> not found in dictionary.</span> <button class="suggestion-dismiss" onclick="hideSuggestions()">✕</button>`;
+          showNotice(`<span>⚠️ <strong>"${formattedWord}"</strong> not found in dictionary.</span>`, false);
         }
-        bar.classList.add('open');
+        btn.disabled = false;
+        btn.textContent = '+ Add';
+        return;
+      }
+
+      // Re-verify duplicate in case user clicked rapidly while API was checking
+      if (words.some(w => w.word.toLowerCase() === formattedWord.toLowerCase())) {
         btn.disabled = false;
         btn.textContent = '+ Add';
         return;
@@ -968,10 +1133,12 @@
         done: false
       });
 
+      highlightedWordId = newId;
       btn.disabled = false;
       btn.textContent = '+ Add';
       switchTab('learning');
       queueGitHubSync(false);
+      setTimeout(() => { highlightedWordId = null; }, 2000);
     } catch (err) {
       scheduleError('Lookup failed (check internet connection)', false, false);
       btn.disabled = false;
@@ -1084,9 +1251,39 @@
   }
 
   function deleteWord(id) {
+    const idx = words.findIndex(w => w.id === id);
+    if (idx === -1) return;
+
+    lastDeleted = { item: { ...words[idx] }, index: idx };
     pinnedVisibleIds.delete(id);
-    words = words.filter(w => w.id !== id);
+    words.splice(idx, 1);
     queueGitHubSync(false);
+
+    // Show 5-second Undo toast
+    const toast = document.getElementById('undoToast');
+    document.getElementById('undoText').textContent = `Removed "${lastDeleted.item.word}"`;
+    toast.classList.add('open');
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => {
+      toast.classList.remove('open');
+      lastDeleted = null;
+    }, 5000);
+  }
+
+  function undoDelete() {
+    if (!lastDeleted) return;
+    if (undoTimer) clearTimeout(undoTimer);
+    document.getElementById('undoToast').classList.remove('open');
+
+    // Restore only if not re-added in the meantime
+    if (!words.some(w => w.word.toLowerCase() === lastDeleted.item.word.toLowerCase())) {
+      const restoreIdx = Math.min(lastDeleted.index, words.length);
+      words.splice(restoreIdx, 0, lastDeleted.item);
+      highlightedWordId = lastDeleted.item.id;
+      queueGitHubSync(false);
+      setTimeout(() => { highlightedWordId = null; }, 2000);
+    }
+    lastDeleted = null;
   }
 
   function renderStarsHTML(item) {
@@ -1105,7 +1302,6 @@
     return html;
   }
 
-  // Build Rating Filter dropdown dynamically using only ratings present in current tab
   function updateRatingFilterOptions(tabWords) {
     const select = document.getElementById('ratingFilter');
     const prevValue = select.value || 'all';
@@ -1113,7 +1309,6 @@
     const presentRatings = new Set(tabWords.map(w => w.rating || 0));
     const hasAnyRated = [1, 2, 3, 4, 5].some(r => presentRatings.has(r));
 
-    // If nothing is rated at all (or list is empty), hide/empty the dropdown
     if (!hasAnyRated) {
       select.innerHTML = '';
       select.value = 'all';
@@ -1142,7 +1337,6 @@
     select.innerHTML = optionsHTML;
     select.style.display = '';
 
-    // Keep previous selection if still valid, otherwise fall back to 'all'
     if (prevValue === 'all' || presentRatings.has(parseInt(prevValue, 10))) {
       select.value = prevValue;
     } else {
@@ -1230,9 +1424,10 @@
         : (isMobile ? '✓' : '✓ Mark Done');
       const usLabel = isMobile ? '🔊🇺🇸' : '🔊 US';
       const ukLabel = isMobile ? '🔊🇬🇧' : '🔊 UK';
+      const rowClass = item.id === highlightedWordId ? 'class="highlight-row"' : '';
 
       return `
-        <tr>
+        <tr ${rowClass}>
           <td>
             <div class="word-cell-flex">
               <span class="word-link" onclick="openWordModal(${item.id})" title="Click for meaning & usage">
@@ -1265,7 +1460,7 @@
 
   window.addEventListener('resize', () => renderTable());
 
-  words = words.map(w => ({ id: w.id, word: formatWord(w.word), rating: w.rating || 0, done: !!w.done }));
+  words = deduplicateWords(words);
   renderTable();
   pullFromGitHub();
 </script>
