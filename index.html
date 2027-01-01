@@ -486,15 +486,8 @@
 
     <input type="text" id="searchInput" class="search-input" placeholder="Search word..." oninput="resetPageAndRender()">
 
-    <select id="ratingFilter" onchange="resetPageAndRender()">
-      <option value="all">All Ratings</option>
-      <option value="5">★★★★★ (5)</option>
-      <option value="4">★★★★☆ (4+)</option>
-      <option value="3">★★★☆☆ (3+)</option>
-      <option value="2">★★☆☆☆ (2+)</option>
-      <option value="1">★☆☆☆☆ (1+)</option>
-      <option value="0">Unrated</option>
-    </select>
+    <!-- Dynamically populated based on existing ratings in current tab -->
+    <select id="ratingFilter" onchange="resetPageAndRender()" style="display:none;"></select>
   </div>
 
   <!-- Autocorrect / Spelling Suggestions Bar -->
@@ -548,7 +541,6 @@
   let currentAudioPlayer = null;
   const runtimeCache = {};
 
-  // Keeps words visible while being rated under a rating filter until user explicitly changes filter/tab
   const pinnedVisibleIds = new Set();
 
   // Sync Queue & Delayed Error Handling
@@ -1067,7 +1059,6 @@
   function setRating(id, ratingValue) {
     const item = words.find(w => w.id === id);
     if (item) {
-      // Pin this word so it stays visible while rating even if a rating filter is selected
       pinnedVisibleIds.add(id);
       item.rating = ratingValue;
       queueGitHubSync(false);
@@ -1114,6 +1105,52 @@
     return html;
   }
 
+  // Build Rating Filter dropdown dynamically using only ratings present in current tab
+  function updateRatingFilterOptions(tabWords) {
+    const select = document.getElementById('ratingFilter');
+    const prevValue = select.value || 'all';
+
+    const presentRatings = new Set(tabWords.map(w => w.rating || 0));
+    const hasAnyRated = [1, 2, 3, 4, 5].some(r => presentRatings.has(r));
+
+    // If nothing is rated at all (or list is empty), hide/empty the dropdown
+    if (!hasAnyRated) {
+      select.innerHTML = '';
+      select.value = 'all';
+      select.style.display = 'none';
+      return 'all';
+    }
+
+    const starLabels = {
+      5: '★★★★★ (5)',
+      4: '★★★★☆ (4)',
+      3: '★★★☆☆ (3)',
+      2: '★★☆☆☆ (2)',
+      1: '★☆☆☆☆ (1)'
+    };
+
+    let optionsHTML = '<option value="all">All Ratings</option>';
+    [5, 4, 3, 2, 1].forEach(r => {
+      if (presentRatings.has(r)) {
+        optionsHTML += `<option value="${r}">${starLabels[r]}</option>`;
+      }
+    });
+    if (presentRatings.has(0)) {
+      optionsHTML += '<option value="0">Unrated</option>';
+    }
+
+    select.innerHTML = optionsHTML;
+    select.style.display = '';
+
+    // Keep previous selection if still valid, otherwise fall back to 'all'
+    if (prevValue === 'all' || presentRatings.has(parseInt(prevValue, 10))) {
+      select.value = prevValue;
+    } else {
+      select.value = 'all';
+    }
+    return select.value;
+  }
+
   function renderPagination(totalFiltered, endIdx) {
     const bar = document.getElementById('paginationBar');
     const hasPrev = currentPage > 0;
@@ -1151,20 +1188,21 @@
     document.getElementById('statsText').textContent =
       `Total: ${words.length} | Learning: ${toLearn.length} | Completed: ${completed.length}`;
 
-    let filtered = currentTab === 'learning' ? toLearn : completed;
+    const tabWords = currentTab === 'learning' ? toLearn : completed;
+    const ratingVal = updateRatingFilterOptions(tabWords);
+
+    let filtered = tabWords;
 
     const query = document.getElementById('searchInput').value.trim().toLowerCase();
     if (query) {
       filtered = filtered.filter(w => w.word.toLowerCase().includes(query));
     }
 
-    const ratingVal = document.getElementById('ratingFilter').value;
-    if (ratingVal !== 'all') {
-      const minRating = parseInt(ratingVal, 10);
+    if (ratingVal && ratingVal !== 'all') {
+      const targetRating = parseInt(ratingVal, 10);
       filtered = filtered.filter(w => {
         if (pinnedVisibleIds.has(w.id)) return true;
-        if (minRating === 0) return !w.rating || w.rating === 0;
-        return (w.rating || 0) >= minRating;
+        return (w.rating || 0) === targetRating;
       });
     }
 
