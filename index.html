@@ -618,7 +618,6 @@
     return Math.max(5, Math.min(12, Math.floor(availableHeight / rowHeight)));
   }
 
-  // Clean input: collapse multiple spaces, strip stray punctuation/numbers, capitalize first letter
   function formatWord(str) {
     const clean = str
       .replace(/[^a-zA-Z\s'-]/g, '')
@@ -751,7 +750,9 @@
       const data = await res.json();
       fileSha = data.sha;
       const decodedContent = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
-      const remoteWords = deduplicateWords(JSON.parse(decodedContent));
+      const rawRemote = JSON.parse(decodedContent);
+      const remoteWords = deduplicateWords(rawRemote);
+      const hadRemoteDuplicates = remoteWords.length < rawRemote.length;
 
       if (pushLocalAfter) {
         const existingKeys = new Set(remoteWords.map(w => w.word.toLowerCase()));
@@ -762,6 +763,10 @@
         words = remoteWords;
         localStorage.setItem('vocabWords', JSON.stringify(words));
         renderTable();
+        // If remote vocab.json contained existing duplicates, automatically clean it on GitHub
+        if (hadRemoteDuplicates && ghConfig.token) {
+          queueGitHubSync(true);
+        }
       }
       hasUnsyncedChanges = false;
       clearError();
@@ -851,14 +856,12 @@
     }
   }
 
-  // Automatically retry sync if browser comes back online
   window.addEventListener('online', () => {
     if (hasUnsyncedChanges && ghConfig.token) {
       executeQueuedPush();
     }
   });
 
-  // Warn before closing tab if a GitHub sync is still pending
   window.addEventListener('beforeunload', (e) => {
     if ((isPushing || hasUnsyncedChanges) && ghConfig.token) {
       e.preventDefault();
@@ -866,7 +869,6 @@
     }
   });
 
-  // Sync across multiple open tabs on the same browser
   window.addEventListener('storage', (e) => {
     if (e.key === 'vocabWords' && e.newValue) {
       words = deduplicateWords(JSON.parse(e.newValue));
@@ -922,7 +924,6 @@
     bar.innerHTML = '';
   }
 
-  // Jump straight to an existing duplicate word in its tab & page
   function locateExistingWord(id) {
     hideNotice();
     const target = words.find(w => w.id === id);
@@ -953,7 +954,6 @@
     const target = words.find(w => w.id === id);
     if (!target) return;
     target.done = false;
-    // Move to top of learning list
     words = [target, ...words.filter(w => w.id !== id)];
     highlightedWordId = id;
     switchTab('learning');
@@ -1074,7 +1074,6 @@
     const formattedWord = formatWord(rawText);
     if (!formattedWord) return;
 
-    // 1. Check for duplicate across BOTH Learn and Completed lists before doing anything
     const existing = words.find(w => w.word.toLowerCase() === formattedWord.toLowerCase());
     if (existing) {
       if (overrideWord === null) input.value = '';
@@ -1118,7 +1117,6 @@
         return;
       }
 
-      // Re-verify duplicate in case user clicked rapidly while API was checking
       if (words.some(w => w.word.toLowerCase() === formattedWord.toLowerCase())) {
         btn.disabled = false;
         btn.textContent = '+ Add';
@@ -1259,7 +1257,6 @@
     words.splice(idx, 1);
     queueGitHubSync(false);
 
-    // Show 5-second Undo toast
     const toast = document.getElementById('undoToast');
     document.getElementById('undoText').textContent = `Removed "${lastDeleted.item.word}"`;
     toast.classList.add('open');
@@ -1275,7 +1272,6 @@
     if (undoTimer) clearTimeout(undoTimer);
     document.getElementById('undoToast').classList.remove('open');
 
-    // Restore only if not re-added in the meantime
     if (!words.some(w => w.word.toLowerCase() === lastDeleted.item.word.toLowerCase())) {
       const restoreIdx = Math.min(lastDeleted.index, words.length);
       words.splice(restoreIdx, 0, lastDeleted.item);
