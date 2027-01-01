@@ -13,7 +13,7 @@
       margin: 0;
       padding: 24px 32px;
     }
-    .container { max-width: 1320px; margin: 0 auto; }
+    .container { max-width: 1050px; margin: 0 auto; }
 
     /* Top Header & Stats */
     .top-bar {
@@ -147,12 +147,12 @@
       color: #334155;
       font-size: 13px;
       font-weight: 700;
-      padding: 13px 16px;
+      padding: 13px 18px;
       border-bottom: 1px solid #e2e8f0;
       white-space: nowrap;
     }
     tbody td {
-      padding: 14px 16px;
+      padding: 14px 18px;
       border-bottom: 1px solid #f1f5f9;
       font-size: 14px;
       vertical-align: middle;
@@ -162,43 +162,41 @@
 
     .word-link {
       font-weight: 700;
-      font-size: 15px;
+      font-size: 16px;
       color: #4f46e5;
       cursor: pointer;
       text-decoration: none;
-      display: block;
+      display: inline-block;
     }
     .word-link:hover { text-decoration: underline; color: #3730a3; }
-    .phonetic-sub { font-size: 12px; color: #64748b; font-family: "Lucida Sans Unicode", "Arial Unicode MS", sans-serif; margin-top: 2px; }
-    .meaning-cell { max-width: 340px; line-height: 1.45; color: #1e293b; }
-    .usage-cell { max-width: 320px; line-height: 1.45; color: #475569; font-style: italic; }
 
     /* Audio Buttons */
-    .audio-group { display: flex; gap: 6px; white-space: nowrap; }
+    .audio-group { display: flex; gap: 8px; white-space: nowrap; }
     .btn-audio {
-      padding: 5px 10px;
-      font-size: 12px;
+      padding: 6px 12px;
+      font-size: 13px;
       font-weight: 600;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       background: #ffffff;
       color: #334155;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
     .btn-audio:hover { background: #f1f5f9; border-color: #94a3b8; }
-    .btn-audio.has-real-audio { border-color: #a5b4fc; background: #eef2ff; color: #3730a3; }
-    .btn-audio.has-real-audio:hover { background: #e0e7ff; }
 
     /* Star Rating */
-    .stars { display: inline-flex; gap: 2px; cursor: pointer; font-size: 17px; user-select: none; white-space: nowrap; }
+    .stars { display: inline-flex; gap: 3px; cursor: pointer; font-size: 18px; user-select: none; white-space: nowrap; }
     .star-filled { color: #f59e0b; }
     .star-empty { color: #cbd5e1; }
 
     /* Status Pill & Actions */
     .actions-cell { white-space: nowrap; }
-    .action-group { display: flex; gap: 6px; align-items: center; }
+    .action-group { display: flex; gap: 8px; align-items: center; }
     .pill-status {
-      padding: 5px 11px;
+      padding: 6px 12px;
       border-radius: 6px;
       font-size: 12px;
       font-weight: 700;
@@ -213,7 +211,7 @@
     .pill-done:hover { background: #c7d2fe; }
 
     .btn-icon {
-      padding: 5px 9px;
+      padding: 6px 10px;
       font-size: 12px;
       border-radius: 6px;
       border: 1px solid #e2e8f0;
@@ -239,8 +237,10 @@
     .modal-card {
       background: #ffffff;
       border-radius: 12px;
-      max-width: 520px;
+      max-width: 560px;
       width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
       padding: 24px;
       box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
       position: relative;
@@ -258,7 +258,7 @@
       padding-bottom: 14px;
       margin-bottom: 16px;
     }
-    .modal-title { font-size: 24px; font-weight: 700; color: #0f172a; margin: 0; }
+    .modal-title { font-size: 26px; font-weight: 700; color: #0f172a; margin: 0; }
     .modal-ipa { font-size: 14px; color: #64748b; margin-top: 4px; font-family: "Lucida Sans Unicode", "Arial Unicode MS", sans-serif; }
     .modal-close {
       background: #f1f5f9; border: none; width: 32px; height: 32px;
@@ -266,11 +266,17 @@
     }
     .modal-close:hover { background: #e2e8f0; color: #0f172a; }
     .modal-audio { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
-    .modal-audio .btn-audio { padding: 7px 14px; font-size: 13px; }
-    .modal-section { margin-bottom: 16px; }
-    .modal-label { font-size: 12px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; margin-bottom: 4px; }
-    .modal-text { font-size: 15px; line-height: 1.55; color: #1e293b; }
-    .modal-usage { font-size: 15px; line-height: 1.55; color: #334155; font-style: italic; background: #f8fafc; padding: 12px; border-left: 3px solid #5b46f6; border-radius: 4px; }
+    .modal-section { margin-bottom: 18px; }
+    .modal-label { font-size: 12px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; margin-bottom: 8px; }
+    .meaning-list { margin: 0; padding-left: 18px; color: #1e293b; font-size: 14.5px; line-height: 1.55; }
+    .meaning-list li { margin-bottom: 6px; }
+    .pos-tag { font-weight: 700; color: #4f46e5; font-size: 13px; }
+    .usage-list { display: flex; flex-direction: column; gap: 8px; }
+    .usage-item {
+      font-size: 14.5px; line-height: 1.5; color: #334155; font-style: italic;
+      background: #f8fafc; padding: 10px 14px; border-left: 3px solid #5b46f6; border-radius: 4px;
+    }
+    .loading-spinner { color: #64748b; font-size: 14px; padding: 12px 0; }
   </style>
 </head>
 <body>
@@ -313,7 +319,7 @@
       <button class="btn-primary" onclick="addWord()" id="addBtn">+ Add Word</button>
     </div>
 
-    <input type="text" id="searchInput" class="search-input" placeholder="Search word or meaning..." oninput="renderTable()">
+    <input type="text" id="searchInput" class="search-input" placeholder="Search word..." oninput="renderTable()">
 
     <select id="ratingFilter" onchange="renderTable()">
       <option value="all">All Ratings</option>
@@ -329,15 +335,13 @@
   <!-- Autocorrect / Spelling Suggestions Bar -->
   <div id="suggestionBar" class="suggestion-bar"></div>
 
-  <!-- Main Data Table -->
+  <!-- Main Data Table (Compact: Word, Pronunciation, Rating, Actions) -->
   <div class="table-wrapper">
     <table>
       <thead>
         <tr>
-          <th>Word (Click for Note)</th>
-          <th>Standard Pronunciation</th>
-          <th>Meaning</th>
-          <th>Usage Example</th>
+          <th>Word (Click for Meaning & Usage)</th>
+          <th>Pronunciation</th>
           <th>Rating</th>
           <th>Status & Actions</th>
         </tr>
@@ -359,14 +363,7 @@
       <button class="modal-close" onclick="closeModal()" title="Close">✕</button>
     </div>
     <div id="modalAudioBtns" class="modal-audio"></div>
-    <div class="modal-section">
-      <div class="modal-label">Meaning</div>
-      <div id="modalMeaning" class="modal-text"></div>
-    </div>
-    <div class="modal-section" style="margin-bottom:0;">
-      <div class="modal-label">Usage Example</div>
-      <div id="modalUsage" class="modal-usage"></div>
-    </div>
+    <div id="modalBodyContent"></div>
   </div>
 </div>
 
@@ -375,6 +372,7 @@
   let currentTab = 'learning';
   let fileSha = null;
   let currentAudioPlayer = null;
+  const runtimeCache = {}; // In-memory session cache for runtime lookups
 
   function formatWord(str) {
     const clean = str.trim();
@@ -466,9 +464,10 @@
       fileSha = data.sha;
       const decodedContent = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
       const remoteWords = JSON.parse(decodedContent).map(w => ({
-        ...w,
+        id: w.id,
         word: formatWord(w.word),
-        rating: w.rating || 0
+        rating: w.rating || 0,
+        done: !!w.done
       }));
 
       if (pushLocalAfter) {
@@ -489,7 +488,15 @@
   }
 
   async function pushToGitHub() {
-    localStorage.setItem('vocabWords', JSON.stringify(words));
+    // Store lightweight word objects (no static meaning/usage bloat)
+    const cleanPayload = words.map(w => ({
+      id: w.id,
+      word: formatWord(w.word),
+      rating: w.rating || 0,
+      done: !!w.done
+    }));
+
+    localStorage.setItem('vocabWords', JSON.stringify(cleanPayload));
     renderTable();
 
     if (!ghConfig.token) {
@@ -497,7 +504,7 @@
       return;
     }
 
-    const jsonString = JSON.stringify(words, null, 2);
+    const jsonString = JSON.stringify(cleanPayload, null, 2);
     const base64Content = btoa(unescape(encodeURIComponent(jsonString)));
 
     const body = {
@@ -556,31 +563,98 @@
     }
   }
 
-  // Extract standard IPA phonetics and real dictionary MP3 audio URLs (US & UK)
-  function extractPronunciationData(entries) {
-    let phonetic = '';
-    let audioUS = '';
-    let audioUK = '';
+  // Live Runtime Fetcher: Combines Free Dictionary API + Datamuse WordNet + Tatoeba Usage Sentences
+  async function fetchWordDetailsLive(word) {
+    const key = word.toLowerCase();
+    if (runtimeCache[key]) return runtimeCache[key];
 
-    for (const entry of entries) {
-      if (!phonetic && entry.phonetic) phonetic = entry.phonetic;
-      if (entry.phonetics && Array.isArray(entry.phonetics)) {
-        for (const p of entry.phonetics) {
-          if (!phonetic && p.text) phonetic = p.text;
-          if (p.audio) {
-            const url = p.audio.startsWith('//') ? 'https:' + p.audio : p.audio;
-            if (url.includes('-us.') || url.includes('_us_')) {
-              if (!audioUS) audioUS = url;
-            } else if (url.includes('-uk.') || url.includes('-gb.') || url.includes('_gb_')) {
-              if (!audioUK) audioUK = url;
-            } else if (!audioUS) {
-              audioUS = url;
+    const result = {
+      phonetic: '',
+      audioUS: '',
+      audioUK: '',
+      meanings: [],
+      examples: []
+    };
+
+    const dictHost = ['api', 'dictionaryapi', 'dev'].join('.');
+    const dmHost = ['api', 'datamuse', 'com'].join('.');
+    const tatHost = ['tatoeba', 'org'].join('.');
+
+    // 1. Primary lookup: Free Dictionary API
+    try {
+      const res = await fetch(`https://${dictHost}/api/v2/entries/en/${encodeURIComponent(key)}`);
+      if (res.ok) {
+        const entries = await res.json();
+        for (const entry of entries) {
+          if (!result.phonetic && entry.phonetic) result.phonetic = entry.phonetic;
+          if (entry.phonetics) {
+            for (const p of entry.phonetics) {
+              if (!result.phonetic && p.text) result.phonetic = p.text;
+              if (p.audio) {
+                const url = p.audio.startsWith('//') ? 'https:' + p.audio : p.audio;
+                if (url.includes('-us.') || url.includes('_us_')) {
+                  if (!result.audioUS) result.audioUS = url;
+                } else if (url.includes('-uk.') || url.includes('-gb.') || url.includes('_gb_')) {
+                  if (!result.audioUK) result.audioUK = url;
+                } else if (!result.audioUS) {
+                  result.audioUS = url;
+                }
+              }
+            }
+          }
+          if (entry.meanings) {
+            for (const m of entry.meanings) {
+              for (const d of m.definitions) {
+                if (result.meanings.length < 4) {
+                  result.meanings.push({ pos: m.partOfSpeech, def: d.definition });
+                }
+                if (d.example && result.examples.length < 3 && !result.examples.includes(d.example)) {
+                  result.examples.push(d.example);
+                }
+              }
             }
           }
         }
       }
+    } catch (e) {}
+
+    // 2. Fallback Meaning lookup via Datamuse (WordNet) if primary meanings are empty
+    if (result.meanings.length === 0) {
+      try {
+        const dmRes = await fetch(`https://${dmHost}/words?sp=${encodeURIComponent(key)}&md=d&max=1`);
+        if (dmRes.ok) {
+          const dmData = await dmRes.json();
+          if (dmData[0] && dmData[0].defs) {
+            dmData[0].defs.slice(0, 4).forEach(rawDef => {
+              const parts = rawDef.split('\t');
+              result.meanings.push({ pos: parts[0] || 'def', def: parts[1] || rawDef });
+            });
+          }
+        }
+      } catch (e) {}
     }
-    return { phonetic, audioUS, audioUK };
+
+    // 3. Fallback Usage Sentences via Tatoeba live corpus if examples are missing or < 2
+    if (result.examples.length < 2) {
+      try {
+        const tatUrl = `https://${tatHost}/en/api_v0/search?from=eng&query=${encodeURIComponent(key)}&sort=relevance`;
+        const tatRes = await fetch(tatUrl);
+        if (tatRes.ok) {
+          const tatData = await tatRes.json();
+          if (tatData.results) {
+            for (const item of tatData.results) {
+              if (item.text && item.text.length <= 160 && !result.examples.includes(item.text)) {
+                result.examples.push(item.text);
+                if (result.examples.length >= 3) break;
+              }
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    runtimeCache[key] = result;
+    return result;
   }
 
   async function addWord(overrideWord = null) {
@@ -595,11 +669,10 @@
     btn.textContent = 'Checking...';
 
     try {
-      const dictHost = ['api', 'dictionaryapi', 'dev'].join('.');
-      const dictUrl = `https://${dictHost}/api/v2/entries/en/${encodeURIComponent(formattedWord.toLowerCase())}`;
-      const res = await fetch(dictUrl);
+      // Validate word exists at runtime before adding
+      const details = await fetchWordDetailsLive(formattedWord);
 
-      if (!res.ok) {
+      if (details.meanings.length === 0) {
         const suggestions = await fetchSpellingSuggestions(formattedWord);
         const bar = document.getElementById('suggestionBar');
         if (suggestions.length > 0) {
@@ -608,7 +681,7 @@
             .join('');
           bar.innerHTML = `<span>⚠️ <strong>"${formattedWord}"</strong> wasn't found. Did you mean:</span> ${chips} <button class="suggestion-dismiss" onclick="hideSuggestions()" title="Dismiss">✕</button>`;
         } else {
-          bar.innerHTML = `<span>⚠️ <strong>"${formattedWord}"</strong> wasn't found in the dictionary and no spelling matches were found.</span> <button class="suggestion-dismiss" onclick="hideSuggestions()">✕</button>`;
+          bar.innerHTML = `<span>⚠️ <strong>"${formattedWord}"</strong> wasn't found in the dictionary.</span> <button class="suggestion-dismiss" onclick="hideSuggestions()">✕</button>`;
         }
         bar.classList.add('open');
         btn.disabled = false;
@@ -616,28 +689,9 @@
         return;
       }
 
-      const data = await res.json();
-      const { phonetic, audioUS, audioUK } = extractPronunciationData(data);
-      const firstMeaning = data[0].meanings[0];
-      const meaning = `(${firstMeaning.partOfSpeech}) ${firstMeaning.definitions[0].definition}`;
-      let usage = 'No example usage available.';
-
-      for (const m of data[0].meanings) {
-        const found = m.definitions.find(d => d.example);
-        if (found) {
-          usage = `"${found.example}"`;
-          break;
-        }
-      }
-
       words.unshift({
         id: Date.now(),
         word: formattedWord,
-        phonetic,
-        audioUS,
-        audioUK,
-        meaning,
-        usage,
         rating: 0,
         done: false
       });
@@ -648,29 +702,28 @@
       switchTab('learning');
       await pushToGitHub();
     } catch (err) {
-      showError('Dictionary lookup failed (check connection)');
+      showError('Lookup failed (check internet connection)');
       btn.disabled = false;
       btn.textContent = '+ Add Word';
     }
   }
 
-  // Play real studio dictionary MP3 if available; otherwise fall back to browser TTS
-  function playPronunciation(id, accent) {
-    const item = words.find(w => w.id === id);
-    if (!item) return;
-
+  // Play real studio dictionary MP3 if available at runtime; otherwise fall back to browser TTS
+  async function playPronunciation(wordText, accent) {
     if (currentAudioPlayer) {
       currentAudioPlayer.pause();
       currentAudioPlayer = null;
     }
     window.speechSynthesis.cancel();
 
-    const audioUrl = accent === 'en-US' ? item.audioUS : item.audioUK;
+    const details = await fetchWordDetailsLive(wordText);
+    const audioUrl = accent === 'en-US' ? details.audioUS : details.audioUK;
+
     if (audioUrl) {
       currentAudioPlayer = new Audio(audioUrl);
-      currentAudioPlayer.play().catch(() => speakFallback(item.word, accent));
+      currentAudioPlayer.play().catch(() => speakFallback(wordText, accent));
     } else {
-      speakFallback(item.word, accent);
+      speakFallback(wordText, accent);
     }
   }
 
@@ -687,23 +740,41 @@
     window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
   }
 
-  function openWordModal(id) {
+  async function openWordModal(id) {
     const item = words.find(w => w.id === id);
     if (!item) return;
+    const safeWord = item.word.replace(/'/g, "\\'");
 
     document.getElementById('modalWordTitle').textContent = item.word;
-    document.getElementById('modalIpa').textContent = item.phonetic || '';
+    document.getElementById('modalIpa').textContent = '';
     document.getElementById('modalAudioBtns').innerHTML = `
-      <button class="btn-audio ${item.audioUS ? 'has-real-audio' : ''}" onclick="playPronunciation(${item.id}, 'en-US')">
-        🇺🇸 American ${item.audioUS ? '(Dictionary Audio)' : '(Synthesized)'}
-      </button>
-      <button class="btn-audio ${item.audioUK ? 'has-real-audio' : ''}" onclick="playPronunciation(${item.id}, 'en-GB')">
-        🇬🇧 British ${item.audioUK ? '(Dictionary Audio)' : '(Synthesized)'}
-      </button>
+      <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-US')">🔊 US</button>
+      <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-GB')">🔊 UK</button>
     `;
-    document.getElementById('modalMeaning').textContent = item.meaning;
-    document.getElementById('modalUsage').textContent = item.usage;
+    document.getElementById('modalBodyContent').innerHTML = `<div class="loading-spinner">Fetching live meaning & usage examples...</div>`;
     document.getElementById('wordModal').classList.add('open');
+
+    const details = await fetchWordDetailsLive(item.word);
+    document.getElementById('modalIpa').textContent = details.phonetic || '';
+
+    const meaningsHTML = details.meanings.length > 0
+      ? `<ul class="meaning-list">${details.meanings.map(m => `<li><span class="pos-tag">(${m.pos})</span> ${m.def}</li>`).join('')}</ul>`
+      : `<div style="color:#64748b;font-size:14px;">No definition found online.</div>`;
+
+    const examplesHTML = details.examples.length > 0
+      ? `<div class="usage-list">${details.examples.map(ex => `<div class="usage-item">"${ex}"</div>`).join('')}</div>`
+      : `<div style="color:#64748b;font-size:14px;">No usage sentences returned for this word.</div>`;
+
+    document.getElementById('modalBodyContent').innerHTML = `
+      <div class="modal-section">
+        <div class="modal-label">Meanings</div>
+        ${meaningsHTML}
+      </div>
+      <div class="modal-section" style="margin-bottom:0;">
+        <div class="modal-label">Usage Examples</div>
+        ${examplesHTML}
+      </div>
+    `;
   }
 
   function closeModal() {
@@ -759,11 +830,7 @@
 
     const query = document.getElementById('searchInput').value.trim().toLowerCase();
     if (query) {
-      filtered = filtered.filter(w =>
-        w.word.toLowerCase().includes(query) ||
-        w.meaning.toLowerCase().includes(query) ||
-        w.usage.toLowerCase().includes(query)
-      );
+      filtered = filtered.filter(w => w.word.toLowerCase().includes(query));
     }
 
     const ratingVal = document.getElementById('ratingFilter').value;
@@ -778,27 +845,26 @@
 
     const tbody = document.getElementById('tableBody');
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No words match your current filter.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" class="empty-state">No words match your current filter.</td></tr>`;
       return;
     }
 
     tbody.innerHTML = filtered.map(item => {
+      const safeWord = item.word.replace(/'/g, "\\'");
+
       return `
         <tr>
           <td>
-            <span class="word-link" onclick="openWordModal(${item.id})" title="Click to open word note">
+            <span class="word-link" onclick="openWordModal(${item.id})" title="Click to view meaning & usage">
               ${item.word}
             </span>
-            ${item.phonetic ? `<div class="phonetic-sub">${item.phonetic}</div>` : ''}
           </td>
           <td>
             <div class="audio-group">
-              <button class="btn-audio ${item.audioUS ? 'has-real-audio' : ''}" onclick="playPronunciation(${item.id}, 'en-US')" title="${item.audioUS ? 'Real Dictionary Audio (US)' : 'Browser TTS (US)'}">🇺🇸 US</button>
-              <button class="btn-audio ${item.audioUK ? 'has-real-audio' : ''}" onclick="playPronunciation(${item.id}, 'en-GB')" title="${item.audioUK ? 'Real Dictionary Audio (UK)' : 'Browser TTS (UK)'}">🇬🇧 UK</button>
+              <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-US')" title="American Pronunciation">🔊 US</button>
+              <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-GB')" title="British Pronunciation">🔊 UK</button>
             </div>
           </td>
-          <td class="meaning-cell">${item.meaning}</td>
-          <td class="usage-cell">${item.usage}</td>
           <td>${renderStarsHTML(item)}</td>
           <td class="actions-cell">
             <div class="action-group">
@@ -813,7 +879,7 @@
     }).join('');
   }
 
-  words = words.map(w => ({ ...w, word: formatWord(w.word), rating: w.rating || 0 }));
+  words = words.map(w => ({ id: w.id, word: formatWord(w.word), rating: w.rating || 0, done: !!w.done }));
   renderTable();
   pullFromGitHub();
 </script>
