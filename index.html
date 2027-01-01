@@ -2,12 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>English Vocabulary Scanner</title>
   <style>
     * { box-sizing: border-box; }
     html, body {
       height: 100%;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
       margin: 0;
       padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -154,6 +157,7 @@
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
+      width: 100%;
       overflow: hidden;
       box-shadow: 0 1px 2px rgba(0,0,0,0.03);
     }
@@ -186,6 +190,7 @@
       vertical-align: middle;
       line-height: 1.2;
       overflow: hidden;
+      min-width: 0;
     }
     tbody tr:last-child td { border-bottom: none; }
     tbody tr:hover { background: #f8fafc; }
@@ -196,6 +201,7 @@
       gap: 8px;
       white-space: nowrap;
       overflow: hidden;
+      min-width: 0;
     }
     .word-link {
       font-weight: 700;
@@ -205,6 +211,7 @@
       text-decoration: none;
       overflow: hidden;
       text-overflow: ellipsis;
+      min-width: 0;
     }
     .word-link:hover { text-decoration: underline; color: #3730a3; }
 
@@ -253,7 +260,7 @@
 
     /* Compact Status Pill & Actions */
     .actions-cell { white-space: nowrap; }
-    .action-group { display: flex; gap: 5px; align-items: center; }
+    .action-group { display: flex; gap: 5px; align-items: center; justify-content: flex-end; }
     .pill-status {
       padding: 4px 8px;
       border-radius: 5px;
@@ -320,31 +327,37 @@
       white-space: nowrap;
     }
 
-    /* Mobile Responsive Overrides */
+    /* Mobile Responsive Overrides (Zero Horizontal Scroll with Generous Word Space) */
     @media (max-width: 640px) {
-      body { padding: 10px 10px; }
-      h1 { font-size: 17px; }
-      .meta-info { font-size: 11.5px; }
+      body { padding: 8px 8px; }
+      h1 { font-size: 16px; }
+      .meta-info { font-size: 11px; }
       .settings-grid { grid-template-columns: 1fr; }
+      .tabs-row { gap: 6px; margin-bottom: 8px; }
+      .tab-btn { padding: 5px 10px; font-size: 12px; }
+      .controls-row { gap: 6px; margin-bottom: 8px; }
       .add-box { min-width: 100%; max-width: 100%; }
-      .search-input { flex: 1; min-width: 120px; }
-      col.col-word { width: 34%; }
-      col.col-audio { width: 25%; }
+      .search-input { flex: 1; min-width: 0; width: auto; }
+      select { max-width: 115px; padding: 6px 6px; font-size: 12px; }
+
+      col.col-word { width: 40%; }
+      col.col-audio { width: 22%; }
       col.col-rating { width: 20%; }
-      col.col-actions { width: 21%; }
-      thead th { padding: 7px 6px; font-size: 11px; }
-      tbody td { padding: 5px 6px; font-size: 12px; }
+      col.col-actions { width: 18%; }
+
+      thead th { padding: 6px 5px; font-size: 10.5px; }
+      tbody td { padding: 5px 5px; font-size: 12px; }
       .word-cell-flex { gap: 4px; }
-      .word-link { font-size: 13px; }
-      .google-link { padding: 1px 4px; font-size: 10px; }
-      .btn-audio { padding: 2px 5px; font-size: 10.5px; gap: 2px; }
+      .word-link { font-size: 12.5px; }
+      .google-link { padding: 1px 4px; font-size: 9.5px; }
+      .btn-audio { padding: 2px 4px; font-size: 10.5px; gap: 1px; }
       .audio-group { gap: 3px; }
-      .stars { font-size: 12px; gap: 0; }
-      .pill-status { padding: 3px 5px; font-size: 9.5px; }
+      .stars { font-size: 11.5px; gap: 0; }
+      .pill-status { padding: 3px 6px; font-size: 10px; }
       .btn-icon { padding: 2px 5px; font-size: 10px; }
       .action-group { gap: 3px; }
-      .btn-page { padding: 4px 10px; font-size: 11.5px; }
-      .page-info { font-size: 11px; }
+      .btn-page { padding: 4px 9px; font-size: 11px; }
+      .page-info { font-size: 10.5px; }
     }
 
     /* Popup Modal Note */
@@ -474,9 +487,9 @@
       <thead>
         <tr>
           <th>Word</th>
-          <th>Pronunciation</th>
+          <th id="thAudio">Pronunciation</th>
           <th>Rating</th>
-          <th>Actions</th>
+          <th style="text-align:right;">Actions</th>
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>
@@ -520,8 +533,8 @@
   let currentPage = 0;
 
   function getRowsPerPage() {
-    const availableHeight = window.innerHeight - (window.innerWidth <= 640 ? 235 : 225);
-    const rowHeight = window.innerWidth <= 640 ? 31 : 34;
+    const availableHeight = window.innerHeight - (window.innerWidth <= 640 ? 225 : 225);
+    const rowHeight = window.innerWidth <= 640 ? 30 : 34;
     return Math.max(5, Math.min(12, Math.floor(availableHeight / rowHeight)));
   }
 
@@ -1083,6 +1096,7 @@
     const completed = words.filter(w => w.done);
     const isMobile = window.innerWidth <= 640;
 
+    document.getElementById('thAudio').textContent = isMobile ? 'Audio' : 'Pronunciation';
     document.getElementById('learnCount').textContent = toLearn.length;
     document.getElementById('doneCount').textContent = completed.length;
     document.getElementById('statsText').textContent =
@@ -1125,8 +1139,10 @@
     tbody.innerHTML = visibleItems.map(item => {
       const safeWord = item.word.replace(/'/g, "\\'");
       const doneLabel = item.done
-        ? (isMobile ? '↩ Learn' : '↩ Move to Learn')
-        : (isMobile ? '✓ Done' : '✓ Mark Done');
+        ? (isMobile ? '↩' : '↩ Move to Learn')
+        : (isMobile ? '✓' : '✓ Mark Done');
+      const usLabel = isMobile ? '🔊🇺🇸' : '🔊 US';
+      const ukLabel = isMobile ? '🔊🇬🇧' : '🔊 UK';
 
       return `
         <tr>
@@ -1136,20 +1152,20 @@
                 ${item.word}
               </span>
               <a class="google-link" href="${getGoogleSearchUrl(item.word)}" target="_blank" rel="noopener noreferrer" title="Search meaning & pronunciation on Google">
-                ${isMobile ? 'G ↗' : 'Google ↗'}
+                ${isMobile ? 'G↗' : 'Google ↗'}
               </a>
             </div>
           </td>
           <td>
             <div class="audio-group">
-              <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-US')" title="American Pronunciation">🔊 US</button>
-              <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-GB')" title="British Pronunciation">🔊 UK</button>
+              <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-US')" title="American Pronunciation">${usLabel}</button>
+              <button class="btn-audio" onclick="playPronunciation('${safeWord}', 'en-GB')" title="British Pronunciation">${ukLabel}</button>
             </div>
           </td>
           <td>${renderStarsHTML(item)}</td>
           <td class="actions-cell">
             <div class="action-group">
-              <button class="pill-status ${item.done ? 'pill-done' : 'pill-learn'}" onclick="toggleDone(${item.id})">
+              <button class="pill-status ${item.done ? 'pill-done' : 'pill-learn'}" onclick="toggleDone(${item.id})" title="${item.done ? 'Move to Learn' : 'Mark Done'}">
                 ${doneLabel}
               </button>
               <button class="btn-icon btn-del" onclick="deleteWord(${item.id})" title="Delete">✕</button>
