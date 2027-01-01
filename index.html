@@ -6,14 +6,28 @@
   <title>English Vocabulary Scanner</title>
   <style>
     * { box-sizing: border-box; }
-    body {
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
-      margin: 0;
-      padding: 20px 28px;
+      scroll-behavior: smooth;
     }
-    .container { max-width: 1050px; margin: 0 auto; }
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: 14px 24px;
+    }
+    .container {
+      max-width: 1050px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
 
     /* Top Header & Stats */
     .top-bar {
@@ -21,13 +35,14 @@
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
     }
-    h1 { font-size: 21px; font-weight: 700; margin: 0; color: #0f172a; }
-    .meta-info { font-size: 13px; color: #64748b; display: flex; align-items: center; gap: 12px; }
+    h1 { font-size: 20px; font-weight: 700; margin: 0; color: #0f172a; }
+    .meta-info { font-size: 12.5px; color: #64748b; display: flex; align-items: center; gap: 10px; }
     .status-badge {
-      font-size: 12px; padding: 3px 9px; border-radius: 6px;
+      font-size: 11.5px; padding: 3px 8px; border-radius: 6px;
       font-weight: 600; display: none;
     }
     .status-error { display: inline-block; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
@@ -37,19 +52,20 @@
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 8px;
-      padding: 14px;
-      margin-bottom: 16px;
+      padding: 12px;
+      margin-bottom: 12px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.05);
       display: none;
+      flex-shrink: 0;
     }
     .settings-panel.open { display: block; }
-    .settings-grid { display: grid; grid-template-columns: 1fr 1fr 2fr auto; gap: 10px; align-items: center; }
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr 2fr auto; gap: 8px; align-items: center; }
 
     /* Pill Tabs */
-    .tabs-row { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tabs-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; flex-shrink: 0; }
     .tab-btn {
-      padding: 7px 14px;
-      font-size: 13.5px;
+      padding: 6px 13px;
+      font-size: 13px;
       font-weight: 600;
       border-radius: 7px;
       border: 1px solid #cbd5e1;
@@ -69,15 +85,16 @@
     /* Filter & Add Toolbar */
     .controls-row {
       display: flex;
-      gap: 10px;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
       align-items: center;
+      flex-shrink: 0;
     }
-    .add-box { display: flex; gap: 8px; flex: 1; min-width: 260px; max-width: 400px; }
+    .add-box { display: flex; gap: 6px; flex: 1; min-width: 220px; max-width: 380px; }
     input, select {
-      padding: 7px 11px;
-      font-size: 13.5px;
+      padding: 6px 10px;
+      font-size: 13px;
       border: 1px solid #cbd5e1;
       border-radius: 7px;
       background: #ffffff;
@@ -85,12 +102,12 @@
       font-family: inherit;
     }
     input:focus, select:focus { outline: none; border-color: #5b46f6; }
-    .add-box input { flex: 1; }
-    .search-input { min-width: 200px; }
+    .add-box input { flex: 1; min-width: 0; }
+    .search-input { width: 170px; }
 
     .btn-primary {
       background: #5b46f6; color: #ffffff; border: none;
-      padding: 7px 14px; border-radius: 7px; font-weight: 600; font-size: 13.5px; cursor: pointer;
+      padding: 6px 12px; border-radius: 7px; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap;
     }
     .btn-primary:hover { background: #4a35e0; }
     .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -100,24 +117,25 @@
       display: none;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       background: #fffbeb;
       border: 1px solid #fde68a;
       color: #92400e;
-      padding: 8px 12px;
-      border-radius: 8px;
-      margin-bottom: 14px;
-      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      flex-shrink: 0;
     }
     .suggestion-bar.open { display: flex; }
     .suggestion-chip {
       background: #ffffff;
       border: 1px solid #f59e0b;
       color: #b45309;
-      padding: 3px 9px;
-      border-radius: 14px;
+      padding: 2px 8px;
+      border-radius: 12px;
       font-weight: 600;
-      font-size: 12.5px;
+      font-size: 12px;
       cursor: pointer;
     }
     .suggestion-chip:hover { background: #f59e0b; color: #ffffff; }
@@ -136,36 +154,35 @@
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
-      overflow-x: auto;
+      overflow: hidden;
       box-shadow: 0 1px 2px rgba(0,0,0,0.03);
     }
     table {
       width: 100%;
-      min-width: 680px;
       table-layout: fixed;
       border-collapse: collapse;
       text-align: left;
     }
-    col.col-word { width: 36%; }
+    col.col-word { width: 35%; }
     col.col-audio { width: 22%; }
     col.col-rating { width: 18%; }
-    col.col-actions { width: 24%; }
+    col.col-actions { width: 25%; }
 
     thead th {
       background: #f8fafc;
       color: #334155;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 9px 14px;
+      padding: 8px 12px;
       border-bottom: 1px solid #e2e8f0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     tbody td {
-      padding: 7px 14px;
+      padding: 6px 12px;
       border-bottom: 1px solid #f1f5f9;
-      font-size: 13.5px;
+      font-size: 13px;
       vertical-align: middle;
       line-height: 1.2;
       overflow: hidden;
@@ -176,13 +193,13 @@
     .word-cell-flex {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       white-space: nowrap;
       overflow: hidden;
     }
     .word-link {
       font-weight: 700;
-      font-size: 14.5px;
+      font-size: 14px;
       color: #4f46e5;
       cursor: pointer;
       text-decoration: none;
@@ -192,17 +209,17 @@
     .word-link:hover { text-decoration: underline; color: #3730a3; }
 
     .google-link {
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       color: #475569;
       background: #f1f5f9;
       border: 1px solid #e2e8f0;
-      padding: 2px 7px;
-      border-radius: 5px;
+      padding: 2px 6px;
+      border-radius: 4px;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 2px;
       flex-shrink: 0;
       transition: all 0.15s;
     }
@@ -213,10 +230,10 @@
     }
 
     /* Compact Audio Buttons */
-    .audio-group { display: flex; gap: 6px; white-space: nowrap; }
+    .audio-group { display: flex; gap: 5px; white-space: nowrap; }
     .btn-audio {
-      padding: 3px 9px;
-      font-size: 12px;
+      padding: 3px 8px;
+      font-size: 11.5px;
       font-weight: 600;
       border: 1px solid #cbd5e1;
       border-radius: 5px;
@@ -225,27 +242,27 @@
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
     }
     .btn-audio:hover { background: #f1f5f9; border-color: #94a3b8; }
 
     /* Compact Star Rating */
-    .stars { display: inline-flex; gap: 2px; cursor: pointer; font-size: 15px; user-select: none; white-space: nowrap; line-height: 1; }
+    .stars { display: inline-flex; gap: 1px; cursor: pointer; font-size: 14.5px; user-select: none; white-space: nowrap; line-height: 1; }
     .star-filled { color: #f59e0b; }
     .star-empty { color: #cbd5e1; }
 
     /* Compact Status Pill & Actions */
     .actions-cell { white-space: nowrap; }
-    .action-group { display: flex; gap: 6px; align-items: center; }
+    .action-group { display: flex; gap: 5px; align-items: center; }
     .pill-status {
-      padding: 4px 10px;
+      padding: 4px 8px;
       border-radius: 5px;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       border: none;
       cursor: pointer;
       text-transform: uppercase;
-      letter-spacing: 0.3px;
+      letter-spacing: 0.2px;
     }
     .pill-learn { background: #dcfce7; color: #166534; }
     .pill-learn:hover { background: #bbf7d0; }
@@ -253,8 +270,8 @@
     .pill-done:hover { background: #c7d2fe; }
 
     .btn-icon {
-      padding: 3px 8px;
-      font-size: 11.5px;
+      padding: 3px 7px;
+      font-size: 11px;
       border-radius: 5px;
       border: 1px solid #e2e8f0;
       background: #ffffff;
@@ -262,31 +279,73 @@
       cursor: pointer;
     }
     .btn-del:hover { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
-    .empty-state { text-align: center; padding: 32px 20px; color: #64748b; font-size: 13.5px; }
+    .empty-state { text-align: center; padding: 28px 16px; color: #64748b; font-size: 13px; }
 
-    /* Bottom Pagination (More / Less) */
+    /* Bottom Single-Page Pagination: Centered Buttons, Right-Aligned Count */
     .pagination-bar {
       display: none;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      width: 100%;
+      margin-top: 10px;
+      flex-shrink: 0;
+    }
+    .pagination-bar.visible { display: grid; }
+    .page-buttons {
+      grid-column: 2;
+      display: flex;
       justify-content: center;
       align-items: center;
-      gap: 10px;
-      margin-top: 14px;
-      flex-wrap: wrap;
+      gap: 8px;
     }
-    .pagination-bar.visible { display: flex; }
     .btn-page {
-      padding: 6px 14px;
-      font-size: 13px;
+      padding: 5px 13px;
+      font-size: 12.5px;
       font-weight: 600;
-      border-radius: 7px;
+      border-radius: 6px;
       border: 1px solid #cbd5e1;
       background: #ffffff;
       color: #334155;
       cursor: pointer;
       transition: all 0.15s;
+      white-space: nowrap;
     }
     .btn-page:hover { background: #f1f5f9; border-color: #94a3b8; color: #0f172a; }
-    .page-info { font-size: 12.5px; color: #64748b; }
+    .page-info {
+      grid-column: 3;
+      justify-self: end;
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    /* Mobile Responsive Overrides */
+    @media (max-width: 640px) {
+      body { padding: 10px 10px; }
+      h1 { font-size: 17px; }
+      .meta-info { font-size: 11.5px; }
+      .settings-grid { grid-template-columns: 1fr; }
+      .add-box { min-width: 100%; max-width: 100%; }
+      .search-input { flex: 1; min-width: 120px; }
+      col.col-word { width: 34%; }
+      col.col-audio { width: 25%; }
+      col.col-rating { width: 20%; }
+      col.col-actions { width: 21%; }
+      thead th { padding: 7px 6px; font-size: 11px; }
+      tbody td { padding: 5px 6px; font-size: 12px; }
+      .word-cell-flex { gap: 4px; }
+      .word-link { font-size: 13px; }
+      .google-link { padding: 1px 4px; font-size: 10px; }
+      .btn-audio { padding: 2px 5px; font-size: 10.5px; gap: 2px; }
+      .audio-group { gap: 3px; }
+      .stars { font-size: 12px; gap: 0; }
+      .pill-status { padding: 3px 5px; font-size: 9.5px; }
+      .btn-icon { padding: 2px 5px; font-size: 10px; }
+      .action-group { gap: 3px; }
+      .btn-page { padding: 4px 10px; font-size: 11.5px; }
+      .page-info { font-size: 11px; }
+    }
 
     /* Popup Modal Note */
     .modal-overlay {
@@ -296,18 +355,18 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
       z-index: 1000;
     }
     .modal-overlay.open { display: flex; }
     .modal-card {
       background: #ffffff;
       border-radius: 12px;
-      max-width: 560px;
+      max-width: 540px;
       width: 100%;
-      max-height: 85vh;
+      max-height: 82vh;
       overflow-y: auto;
-      padding: 22px;
+      padding: 20px;
       box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
       position: relative;
       animation: popIn 0.15s ease-out;
@@ -321,30 +380,30 @@
       justify-content: space-between;
       align-items: flex-start;
       border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 12px;
-      margin-bottom: 14px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
     }
-    .modal-title { font-size: 24px; font-weight: 700; color: #0f172a; margin: 0; }
-    .modal-ipa { font-size: 13.5px; color: #64748b; margin-top: 3px; font-family: "Lucida Sans Unicode", "Arial Unicode MS", sans-serif; }
+    .modal-title { font-size: 22px; font-weight: 700; color: #0f172a; margin: 0; }
+    .modal-ipa { font-size: 13px; color: #64748b; margin-top: 2px; font-family: "Lucida Sans Unicode", "Arial Unicode MS", sans-serif; }
     .modal-close {
-      background: #f1f5f9; border: none; width: 30px; height: 30px;
-      border-radius: 50%; font-size: 15px; cursor: pointer; color: #475569;
+      background: #f1f5f9; border: none; width: 28px; height: 28px;
+      border-radius: 50%; font-size: 14px; cursor: pointer; color: #475569;
     }
     .modal-close:hover { background: #e2e8f0; color: #0f172a; }
-    .modal-audio { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
-    .modal-audio .btn-audio { padding: 6px 12px; font-size: 13px; }
-    .modal-audio .google-link { padding: 6px 12px; font-size: 13px; border-radius: 6px; }
-    .modal-section { margin-bottom: 16px; }
-    .modal-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; margin-bottom: 6px; }
-    .meaning-list { margin: 0; padding-left: 18px; color: #1e293b; font-size: 14px; line-height: 1.5; }
-    .meaning-list li { margin-bottom: 5px; }
-    .pos-tag { font-weight: 700; color: #4f46e5; font-size: 12.5px; }
-    .usage-list { display: flex; flex-direction: column; gap: 7px; }
+    .modal-audio { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+    .modal-audio .btn-audio { padding: 5px 11px; font-size: 12.5px; }
+    .modal-audio .google-link { padding: 5px 11px; font-size: 12.5px; border-radius: 5px; }
+    .modal-section { margin-bottom: 14px; }
+    .modal-label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; margin-bottom: 5px; }
+    .meaning-list { margin: 0; padding-left: 18px; color: #1e293b; font-size: 13.5px; line-height: 1.45; }
+    .meaning-list li { margin-bottom: 4px; }
+    .pos-tag { font-weight: 700; color: #4f46e5; font-size: 12px; }
+    .usage-list { display: flex; flex-direction: column; gap: 6px; }
     .usage-item {
-      font-size: 14px; line-height: 1.45; color: #334155; font-style: italic;
-      background: #f8fafc; padding: 9px 12px; border-left: 3px solid #5b46f6; border-radius: 4px;
+      font-size: 13.5px; line-height: 1.4; color: #334155; font-style: italic;
+      background: #f8fafc; padding: 8px 11px; border-left: 3px solid #5b46f6; border-radius: 4px;
     }
-    .loading-spinner { color: #64748b; font-size: 13.5px; padding: 10px 0; }
+    .loading-spinner { color: #64748b; font-size: 13px; padding: 10px 0; }
   </style>
 </head>
 <body>
@@ -354,14 +413,14 @@
   <div class="top-bar">
     <h1>English Vocabulary Scanner</h1>
     <div class="meta-info">
-      <span id="statsText">Total Words: 0 | Learning: 0 | Completed: 0</span>
+      <span id="statsText">Total: 0 | Learning: 0 | Completed: 0</span>
       <span id="syncStatus" class="status-badge"></span>
     </div>
   </div>
 
   <!-- Auto-Popup Token Panel -->
   <div id="settingsPanel" class="settings-panel">
-    <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px;">Enter GitHub Token to Save Changes</div>
+    <div style="font-weight: 600; font-size: 13.5px; margin-bottom: 8px;">Enter GitHub Token to Save Changes</div>
     <div class="settings-grid">
       <input type="text" id="ghOwner" placeholder="GitHub Username">
       <input type="text" id="ghRepo" placeholder="Repository Name">
@@ -383,28 +442,28 @@
   <!-- Add Word & Filter Toolbar -->
   <div class="controls-row">
     <div class="add-box">
-      <input type="text" id="wordInput" placeholder="Add new word (e.g., ephemeral)..." onkeypress="if(event.key==='Enter') addWord()">
-      <button class="btn-primary" onclick="addWord()" id="addBtn">+ Add Word</button>
+      <input type="text" id="wordInput" placeholder="Add new word..." onkeypress="if(event.key==='Enter') addWord()">
+      <button class="btn-primary" onclick="addWord()" id="addBtn">+ Add</button>
     </div>
 
-    <input type="text" id="searchInput" class="search-input" placeholder="Search word..." oninput="resetPaginationAndRender()">
+    <input type="text" id="searchInput" class="search-input" placeholder="Search word..." oninput="resetPageAndRender()">
 
-    <select id="ratingFilter" onchange="resetPaginationAndRender()">
+    <select id="ratingFilter" onchange="resetPageAndRender()">
       <option value="all">All Ratings</option>
-      <option value="5">★★★★★ (5 Stars)</option>
-      <option value="4">★★★★☆ (4+ Stars)</option>
-      <option value="3">★★★☆☆ (3+ Stars)</option>
-      <option value="2">★★☆☆☆ (2+ Stars)</option>
-      <option value="1">★☆☆☆☆ (1+ Stars)</option>
-      <option value="0">Unrated Only</option>
+      <option value="5">★★★★★ (5)</option>
+      <option value="4">★★★★☆ (4+)</option>
+      <option value="3">★★★☆☆ (3+)</option>
+      <option value="2">★★☆☆☆ (2+)</option>
+      <option value="1">★☆☆☆☆ (1+)</option>
+      <option value="0">Unrated</option>
     </select>
   </div>
 
   <!-- Autocorrect / Spelling Suggestions Bar -->
   <div id="suggestionBar" class="suggestion-bar"></div>
 
-  <!-- Compact Fixed-Width Data Table -->
-  <div class="table-wrapper">
+  <!-- Fixed-Column Single-Screen Data Table -->
+  <div id="tableWrapper" class="table-wrapper">
     <table>
       <colgroup>
         <col class="col-word">
@@ -414,17 +473,17 @@
       </colgroup>
       <thead>
         <tr>
-          <th>Word (Click for Note)</th>
+          <th>Word</th>
           <th>Pronunciation</th>
           <th>Rating</th>
-          <th>Status & Actions</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>
     </table>
   </div>
 
-  <!-- Conditional More / Less Controls -->
+  <!-- Conditional More / Less Page Switcher (Middle Buttons, Right Count) -->
   <div id="paginationBar" class="pagination-bar"></div>
 
 </div>
@@ -457,8 +516,14 @@
   let isPushing = false;
   let hasPendingPush = false;
 
-  const PAGE_STEP = 10;
-  let visibleLimit = PAGE_STEP;
+  // Single-Screen Page State
+  let currentPage = 0;
+
+  function getRowsPerPage() {
+    const availableHeight = window.innerHeight - (window.innerWidth <= 640 ? 235 : 225);
+    const rowHeight = window.innerWidth <= 640 ? 31 : 34;
+    return Math.max(5, Math.min(12, Math.floor(availableHeight / rowHeight)));
+  }
 
   function formatWord(str) {
     const clean = str.trim();
@@ -501,7 +566,6 @@
     return `https://${apiHost}/repos/${ghConfig.owner}/${ghConfig.repo}/contents/vocab.json`;
   }
 
-  // Show error immediately if immediate=true (like missing token), otherwise wait 5 seconds
   function scheduleError(text, openPanel = false, immediate = false) {
     if (errorDelayTimer) clearTimeout(errorDelayTimer);
 
@@ -594,7 +658,6 @@
     }
   }
 
-  // Debounces rapid edits (waits 1.2s after last change) and serializes GitHub saves so SHA never conflicts
   function queueGitHubSync(immediate = false) {
     const cleanPayload = words.map(w => ({
       id: w.id,
@@ -654,7 +717,6 @@
       });
 
       if (res.status === 409) {
-        // Automatic silent recovery if SHA was stale: refresh SHA and retry once
         const latestRes = await fetch(getGitHubApiUrl(), {
           headers: {
             'Authorization': `Bearer ${ghConfig.token}`,
@@ -687,27 +749,38 @@
     }
   }
 
-  function resetPaginationAndRender() {
-    visibleLimit = PAGE_STEP;
+  function scrollToTableTop() {
+    const tableEl = document.getElementById('tableWrapper');
+    if (tableEl) {
+      tableEl.scrollTop = 0;
+      tableEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetPageAndRender() {
+    currentPage = 0;
     renderTable();
   }
 
   function switchTab(tab) {
     currentTab = tab;
-    visibleLimit = PAGE_STEP;
+    currentPage = 0;
     document.getElementById('tabLearning').classList.toggle('active', tab === 'learning');
     document.getElementById('tabCompleted').classList.toggle('active', tab === 'completed');
     renderTable();
   }
 
-  function showMore() {
-    visibleLimit += PAGE_STEP;
+  function nextPage() {
+    currentPage += 1;
     renderTable();
+    scrollToTableTop();
   }
 
-  function showLess() {
-    visibleLimit = Math.max(PAGE_STEP, visibleLimit - PAGE_STEP);
+  function prevPage() {
+    currentPage = Math.max(0, currentPage - 1);
     renderTable();
+    scrollToTableTop();
   }
 
   function hideSuggestions() {
@@ -827,11 +900,10 @@
     const formattedWord = formatWord(rawText);
     if (!formattedWord) return;
 
-    // Clear input immediately so user can keep typing fast
     if (overrideWord === null) input.value = '';
     hideSuggestions();
     btn.disabled = true;
-    btn.textContent = 'Checking...';
+    btn.textContent = '...';
 
     try {
       const details = await fetchWordDetailsLive(formattedWord);
@@ -843,13 +915,13 @@
           const chips = suggestions
             .map(s => `<button class="suggestion-chip" onclick="addWord('${s.replace(/'/g, "\\'")}')">${s}</button>`)
             .join('');
-          bar.innerHTML = `<span>⚠️ <strong>"${formattedWord}"</strong> wasn't found. Did you mean:</span> ${chips} <button class="suggestion-dismiss" onclick="hideSuggestions()" title="Dismiss">✕</button>`;
+          bar.innerHTML = `<span>⚠️ <strong>"${formattedWord}"</strong> not found. Did you mean:</span> ${chips} <button class="suggestion-dismiss" onclick="hideSuggestions()" title="Dismiss">✕</button>`;
         } else {
-          bar.innerHTML = `<span>⚠️ <strong>"${formattedWord}"</strong> wasn't found in the dictionary.</span> <button class="suggestion-dismiss" onclick="hideSuggestions()">✕</button>`;
+          bar.innerHTML = `<span>⚠️ <strong>"${formattedWord}"</strong> not found in dictionary.</span> <button class="suggestion-dismiss" onclick="hideSuggestions()">✕</button>`;
         }
         bar.classList.add('open');
         btn.disabled = false;
-        btn.textContent = '+ Add Word';
+        btn.textContent = '+ Add';
         return;
       }
 
@@ -861,13 +933,13 @@
       });
 
       btn.disabled = false;
-      btn.textContent = '+ Add Word';
+      btn.textContent = '+ Add';
       switchTab('learning');
       queueGitHubSync(false);
     } catch (err) {
       scheduleError('Lookup failed (check internet connection)', false, false);
       btn.disabled = false;
-      btn.textContent = '+ Add Word';
+      btn.textContent = '+ Add';
     }
   }
 
@@ -980,37 +1052,41 @@
     return html;
   }
 
-  function renderPagination(totalFiltered, shownCount) {
+  function renderPagination(totalFiltered, endIdx) {
     const bar = document.getElementById('paginationBar');
-    const canShowMore = shownCount < totalFiltered;
-    const canShowLess = visibleLimit > PAGE_STEP && totalFiltered > PAGE_STEP;
+    const hasPrev = currentPage > 0;
+    const hasNext = endIdx < totalFiltered;
 
-    if (!canShowMore && !canShowLess) {
+    if (!hasPrev && !hasNext) {
       bar.classList.remove('visible');
       bar.innerHTML = '';
       return;
     }
 
-    let html = `<span class="page-info">Showing ${shownCount} of ${totalFiltered}</span>`;
-    if (canShowMore) {
-      html += `<button class="btn-page" onclick="showMore()">Show More ↓</button>`;
+    let buttonsHTML = '';
+    if (hasPrev) {
+      buttonsHTML += `<button class="btn-page" onclick="prevPage()">← Less</button>`;
     }
-    if (canShowLess) {
-      html += `<button class="btn-page" onclick="showLess()">Show Less ↑</button>`;
+    if (hasNext) {
+      buttonsHTML += `<button class="btn-page" onclick="nextPage()">More →</button>`;
     }
 
-    bar.innerHTML = html;
+    bar.innerHTML = `
+      <div class="page-buttons">${buttonsHTML}</div>
+      <span class="page-info">Showing ${endIdx} of ${totalFiltered}</span>
+    `;
     bar.classList.add('visible');
   }
 
   function renderTable() {
     const toLearn = words.filter(w => !w.done);
     const completed = words.filter(w => w.done);
+    const isMobile = window.innerWidth <= 640;
 
     document.getElementById('learnCount').textContent = toLearn.length;
     document.getElementById('doneCount').textContent = completed.length;
     document.getElementById('statsText').textContent =
-      `Total Words: ${words.length} | Learning: ${toLearn.length} | Completed: ${completed.length}`;
+      `Total: ${words.length} | Learning: ${toLearn.length} | Completed: ${completed.length}`;
 
     let filtered = currentTab === 'learning' ? toLearn : completed;
 
@@ -1036,11 +1112,21 @@
       return;
     }
 
-    const visibleItems = filtered.slice(0, visibleLimit);
-    renderPagination(filtered.length, visibleItems.length);
+    const pageSize = getRowsPerPage();
+    const maxPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1);
+    if (currentPage > maxPage) currentPage = maxPage;
+
+    const startIdx = currentPage * pageSize;
+    const endIdx = Math.min(filtered.length, startIdx + pageSize);
+    const visibleItems = filtered.slice(startIdx, endIdx);
+
+    renderPagination(filtered.length, endIdx);
 
     tbody.innerHTML = visibleItems.map(item => {
       const safeWord = item.word.replace(/'/g, "\\'");
+      const doneLabel = item.done
+        ? (isMobile ? '↩ Learn' : '↩ Move to Learn')
+        : (isMobile ? '✓ Done' : '✓ Mark Done');
 
       return `
         <tr>
@@ -1050,7 +1136,7 @@
                 ${item.word}
               </span>
               <a class="google-link" href="${getGoogleSearchUrl(item.word)}" target="_blank" rel="noopener noreferrer" title="Search meaning & pronunciation on Google">
-                Google ↗
+                ${isMobile ? 'G ↗' : 'Google ↗'}
               </a>
             </div>
           </td>
@@ -1064,7 +1150,7 @@
           <td class="actions-cell">
             <div class="action-group">
               <button class="pill-status ${item.done ? 'pill-done' : 'pill-learn'}" onclick="toggleDone(${item.id})">
-                ${item.done ? '↩ Move to Learn' : '✓ Mark Done'}
+                ${doneLabel}
               </button>
               <button class="btn-icon btn-del" onclick="deleteWord(${item.id})" title="Delete">✕</button>
             </div>
@@ -1073,6 +1159,8 @@
       `;
     }).join('');
   }
+
+  window.addEventListener('resize', () => renderTable());
 
   words = words.map(w => ({ id: w.id, word: formatWord(w.word), rating: w.rating || 0, done: !!w.done }));
   renderTable();
