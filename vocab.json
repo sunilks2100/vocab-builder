@@ -1,16 +1,26 @@
 [
   {
-    "id": 1798824447067,
-    "word": "test",
-    "meaning": "Could not fetch definition.",
-    "usage": "No example usage available.",
+    "id": 1798825184441,
+    "word": "Pathology",
+    "meaning": "(noun) The branch of medicine concerned with the study of the nature of disease and its causes, processes, development, and consequences.",
+    "usage": "\"The surgeon sent a specimen of the cyst to the pathology department for staining and analysis to determine its histologic subtype.\"",
+    "rating": 0,
     "done": false
   },
   {
-    "id": 1798824004395,
-    "word": "pathology",
+    "id": 1798824447067,
+    "word": "Test",
     "meaning": "Could not fetch definition.",
     "usage": "No example usage available.",
-    "done": true
+    "done": false,
+    "rating": 0
+  },
+  {
+    "id": 1798824004395,
+    "word": "Pathology",
+    "meaning": "Could not fetch definition.",
+    "usage": "No example usage available.",
+    "done": true,
+    "rating": 0
   }
 ]
