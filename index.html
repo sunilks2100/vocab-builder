@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitHub Synced Vocabulary Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 750px; margin: 30px auto; padding: 0 20px; background: #f3f4f6; color: #1f2937; }
+    .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .status-badge { font-size: 13px; padding: 5px 10px; border-radius: 20px; background: #e5e7eb; font-weight: 500; }
+    .status-synced { background: #d1fae5; color: #065f46; }
+    .status-syncing { background: #fef3c7; color: #92400e; }
+    .status-error { background: #fee2e2; color: #991b1b; }
+    
+    .settings-panel { background: white; padding: 16px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 24px; display: none; }
+    .settings-panel.open { display: block; }
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .settings-grid input.full { grid-column: span 2; }
+    
+    .input-group { display: flex; gap: 10px; margin-bottom: 25px; }
+    input, textarea { padding: 10px 12px; font-size: 15px; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; }
+    .input-group input { flex: 1; }
+    
+    button { padding: 9px 14px; font-size: 14px; cursor: pointer; border: none; border-radius: 6px; background: #2563eb; color: white; font-weight: 500; }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    
+    .card { background: white; padding: 18px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 14px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+    .word-title { font-size: 20px; font-weight: bold; text-transform: capitalize; }
+    .actions { display: flex; gap: 6px; }
+    
+    .btn-secondary { background: #e5e7eb; color: #1f2937; }
+    .btn-secondary:hover { background: #d1d5db; }
+    .btn-done { background: #10b981; }
+    .btn-done:hover { background: #059669; }
+    .btn-delete { background: #ef4444; }
+    .btn-delete:hover { background: #dc2626; }
+    
+    .usage { color: #4b5563; font-style: italic; margin-top: 6px; }
+    .edit-box { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    h2 { border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; margin-top: 30px; }
+  </style>
+</head>
+<body>
+
+  <div class="header-bar">
+    <h1>Vocabulary Builder</h1>
+    <div>
+      <span id="syncStatus" class="status-badge">Local Mode</span>
+      <button class="btn-secondary" onclick="toggleSettings()">⚙️ GitHub Sync</button>
+    </div>
+  </div>
+
+  <div id="settingsPanel" class="settings-panel">
+    <h3 style="margin-top:0;">GitHub Real-Time Sync Settings</h3>
+    <p style="font-size: 13px; color: #4b5563; margin-top: -8px;">Credentials stay in your browser and are never uploaded.</p>
+    <div class="settings-grid">
+      <input type="text" id="ghOwner" placeholder="GitHub Username (e.g., octocat)">
+      <input type="text" id="ghRepo" placeholder="Repository Name (e.g., vocab-builder)">
+      <input type="password" id="ghToken" class="full" placeholder="Fine-Grained Personal Access Token (Contents: Read & Write)">
+    </div>
+    <button onclick="saveSettings()">Save & Sync Now</button>
+  </div>
+
+  <div class="input-group">
+    <input type="text" id="wordInput" placeholder="Enter an English word (e.g., serendipity)..." onkeypress="if(event.key==='Enter') addWord()">
+    <button onclick="addWord()" id="addBtn">Add Word</button>
+  </div>
+
+  <h2>Words to Learn (<span id="learnCount">0</span>)</h2>
+  <div id="learningList"></div>
+
+  <h2>Done List (<span id="doneCount">0</span>)</h2>
+  <div id="doneList"></div>
+
+  <script>
+    let words = JSON.parse(localStorage.getItem('vocabWords')) || [];
+    let editingId = null;
+    let fileSha = null;
+
+    const ghConfig = JSON.parse(localStorage.getItem('ghVocabConfig')) || { owner: '', repo: '', token: '' };
+    document.getElementById('ghOwner').value = ghConfig.owner;
+    document.getElementById('ghRepo').value = ghConfig.repo;
+    document.getElementById('ghToken').value = ghConfig.token;
+
+    function toggleSettings() {
+      document.getElementById('settingsPanel').classList.toggle('open');
+    }
+
+    function setStatus(text, type = '') {
+      const el = document.getElementById('syncStatus');
+      el.textContent = text;
+      el.className = 'status-badge ' + (type ? `status-${type}` : '');
+    }
+
+    async function saveSettings() {
+      ghConfig.owner = document.getElementById('ghOwner').value.trim();
+      ghConfig.repo = document.getElementById('ghRepo').value.trim();
+      ghConfig.token = document.getElementById('ghToken').value.trim();
+      localStorage.setItem('ghVocabConfig', JSON.stringify(ghConfig));
+      toggleSettings();
+      await pullFromGitHub();
+    }
+
+    async function pullFromGitHub() {
+      if (!ghConfig.owner || !ghConfig.repo || !ghConfig.token) return;
+      setStatus('Syncing...', 'syncing');
+
+      const url = `https://github.com{ghConfig.owner}/${ghConfig.repo}/contents/vocab.json`;
+      try {
+        const res = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${ghConfig.token}`,
+            'Accept': 'application/vnd.github.v3+json'
+          },
+          cache: 'no-store'
+        });
+
+        if (res.status === 404) {
+          await pushToGitHub();
+          return;
+        }
+        if (!res.ok) throw new Error('GitHub fetch failed');
+
+        const data = await res.json();
+        fileSha = data.sha;
+        const decodedContent = decodeURIComponent(escape(atob(data.content)));
+        words = JSON.parse(decodedContent);
+        localStorage.setItem('vocabWords', JSON.stringify(words));
+        renderLists();
+        setStatus('✓ Synced with GitHub', 'synced');
+      } catch (err) {
+        console.error(err);
+        setStatus('Sync Error (Check Token)', 'error');
+      }
+    }
+
+    async function pushToGitHub() {
+      localStorage.setItem('vocabWords', JSON.stringify(words));
+      renderLists();
+
+      if (!ghConfig.owner || !ghConfig.repo || !ghConfig.token) return;
+      setStatus('Saving to GitHub...', 'syncing');
+
+      const url = `https://github.com{ghConfig.owner}/${ghConfig.repo}/contents/vocab.json`;
+      const jsonString = JSON.stringify(words, null, 2);
+      const base64Content = btoa(unescape(encodeURIComponent(jsonString)));
+
+      const body = {
+        message: `Update vocabulary list (${new Date().toLocaleTimeString()})`,
+        content: base64Content
+      };
+      if (fileSha) body.sha = fileSha;
+
+      try {
+        const res = await fetch(url, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${ghConfig.token}`,
+            'Accept': 'application/vnd.github.v3+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (!res.ok) throw new Error('GitHub update failed');
+        const data = await res.json();
+        fileSha = data.content.sha;
+        setStatus('✓ Synced with GitHub', 'synced');
+      } catch (err) {
+        console.error(err);
+        setStatus('Save Failed (Conflict/Auth)', 'error');
+      }
+    }
+
+    async function addWord() {
+      const input = document.getElementById('wordInput');
+      const btn = document.getElementById('addBtn');
+      const rawWord = input.value.trim().toLowerCase();
+      if (!rawWord) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Looking up...';
+
+      let meaning = 'Definition not found. Click Edit to add your own.';
+      let usage = 'No example usage available.';
+
+      try {
+        const res = await fetch(`https://dictionaryapi.dev{rawWord}`);
+        if (res.ok) {
+          const data = await res.json();
+          const firstMeaning = data[0].meanings[0];
+          meaning = `(${firstMeaning.partOfSpeech}) ${firstMeaning.definitions[0].definition}`;
+          
+          for (const m of data[0].meanings) {
+            const found = m.definitions.find(d => d.example);
+            if (found) {
+              usage = `"${found.example}"`;
+              break;
+            }
+          }
+        }
+      } catch (err) {
+        meaning = 'Could not fetch definition.';
+      }
+
+      words.unshift({
+        id: Date.now(),
+        word: rawWord,
+        meaning,
+        usage,
+        done: false
+      });
+
+      input.value = '';
+      btn.disabled = false;
+      btn.textContent = 'Add Word';
+      await pushToGitHub();
+    }
+
+    function speakWord(text) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      window.speechSynthesis.speak(utterance);
+    }
+
+    async function toggleDone(id) {
+      const item = words.find(w => w.id === id);
+      if (item) item.done = !item.done;
+      await pushToGitHub();
+    }
+
+    async function deleteWord(id) {
+      words = words.filter(w => w.id !== id);
+      await pushToGitHub();
+    }
+
+    function startEdit(id) {
+      editingId = id;
+      renderLists();
+    }
+
+    function cancelEdit() {
+      editingId = null;
+      renderLists();
+    }
+
+    async function saveEdit(id) {
+      const item = words.find(w => w.id === id);
+      if (item) {
+        item.meaning = document.getElementById(`edit-meaning-${id}`).value.trim();
+        item.usage = document.getElementById(`edit-usage-${id}`).value.trim();
+      }
+      editingId = null;
+      await pushToGitHub();
+    }
+
+    function renderLists() {
+      const learningList = document.getElementById('learningList');
+      const doneList = document.getElementById('doneList');
+      learningList.innerHTML = '';
+      doneList.innerHTML = '';
+
+      const toLearn = words.filter(w => !w.done);
+      const completed = words.filter(w => w.done);
+
+      document.getElementById('learnCount').textContent = toLearn.length;
+      document.getElementById('doneCount').textContent = completed.length;
+
+      toLearn.forEach(item => learningList.innerHTML += createCardHTML(item, false));
+      completed.forEach(item => doneList.innerHTML += createCardHTML(item, true));
+    }
+
+    function createCardHTML(item, isDone) {
+      if (editingId === item.id) {
+        return `
+          <div class="card">
+            <div class="card-header">
+              <span class="word-title">${item.word} (Editing)</span>
+            </div>
+            <div class="edit-box">
+              <label><strong>Meaning:</strong></label>
+              <textarea id="edit-meaning-${item.id}" rows="2">${item.meaning}</textarea>
+              <label><strong>Usage / Notes:</strong></label>
+              <textarea id="edit-usage-${item.id}" rows="2">${item.usage}</textarea>
+              <div class="actions" style="margin-top:6px;">
+                <button class="btn-done" onclick="saveEdit(${item.id})">Save Changes</button>
+                <button class="btn-secondary" onclick="cancelEdit()">Cancel</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="card">
+          <div class="card-header">
+            <span class="word-title">${item.word}</span>
+            <div class="actions">
+              <button class="btn-secondary" onclick="speakWord('${item.word.replace(/'/g, "\\'")}')">🔊 Listen</button>
+              <button class="btn-secondary" onclick="startEdit(${item.id})">✏️ Edit</button>
+              <button class="btn-done" onclick="toggleDone(${item.id})">${isDone ? '↩ Move Back' : '✓ Got It'}</button>
+              <button class="btn-delete" onclick="deleteWord(${item.id})">✕</button>
+            </div>
+          </div>
+          <div><strong>Meaning:</strong> ${item.meaning}</div>
+          <div class="usage"><strong>Usage:</strong> ${item.usage}</div>
+        </div>
+      `;
+    }
+
+    renderLists();
+    if (ghConfig.token) pullFromGitHub();
+  </script>
+</body>
+</html>
