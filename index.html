@@ -167,10 +167,10 @@
       border-collapse: collapse;
       text-align: left;
     }
-    col.col-word { width: 35%; }
-    col.col-audio { width: 22%; }
-    col.col-rating { width: 18%; }
-    col.col-actions { width: 25%; }
+    col.col-word { width: 34%; }
+    col.col-audio { width: 21%; }
+    col.col-rating { width: 21%; }
+    col.col-actions { width: 24%; }
 
     thead th {
       background: #f8fafc;
@@ -253,10 +253,33 @@
     }
     .btn-audio:hover { background: #f1f5f9; border-color: #94a3b8; }
 
-    /* Compact Star Rating */
+    /* Compact Star Rating + Clear Cross Button */
+    .rating-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
     .stars { display: inline-flex; gap: 1px; cursor: pointer; font-size: 14.5px; user-select: none; white-space: nowrap; line-height: 1; }
     .star-filled { color: #f59e0b; }
     .star-empty { color: #cbd5e1; }
+    .btn-clear-rating {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      color: #64748b;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-clear-rating:hover {
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
 
     /* Compact Status Pill & Actions */
     .actions-cell { white-space: nowrap; }
@@ -327,7 +350,7 @@
       white-space: nowrap;
     }
 
-    /* Mobile Responsive Overrides (Zero Horizontal Scroll with Generous Word Space) */
+    /* Mobile Responsive Overrides */
     @media (max-width: 640px) {
       body { padding: 8px 8px; }
       h1 { font-size: 16px; }
@@ -340,19 +363,21 @@
       .search-input { flex: 1; min-width: 0; width: auto; }
       select { max-width: 115px; padding: 6px 6px; font-size: 12px; }
 
-      col.col-word { width: 40%; }
-      col.col-audio { width: 22%; }
-      col.col-rating { width: 20%; }
+      col.col-word { width: 37%; }
+      col.col-audio { width: 21%; }
+      col.col-rating { width: 24%; }
       col.col-actions { width: 18%; }
 
-      thead th { padding: 6px 5px; font-size: 10.5px; }
-      tbody td { padding: 5px 5px; font-size: 12px; }
+      thead th { padding: 6px 4px; font-size: 10.5px; }
+      tbody td { padding: 5px 4px; font-size: 12px; }
       .word-cell-flex { gap: 4px; }
       .word-link { font-size: 12.5px; }
       .google-link { padding: 1px 4px; font-size: 9.5px; }
       .btn-audio { padding: 2px 4px; font-size: 10.5px; gap: 1px; }
-      .audio-group { gap: 3px; }
-      .stars { font-size: 11.5px; gap: 0; }
+      .audio-group { gap: 2px; }
+      .rating-wrap { gap: 2px; }
+      .stars { font-size: 11px; gap: 0; }
+      .btn-clear-rating { font-size: 9px; padding: 1px 3px; }
       .pill-status { padding: 3px 6px; font-size: 10px; }
       .btn-icon { padding: 2px 5px; font-size: 10px; }
       .action-group { gap: 3px; }
@@ -496,7 +521,7 @@
     </table>
   </div>
 
-  <!-- Conditional More / Less Page Switcher (Middle Buttons, Right Count) -->
+  <!-- Conditional More / Less Page Switcher -->
   <div id="paginationBar" class="pagination-bar"></div>
 
 </div>
@@ -522,6 +547,9 @@
   let fileSha = null;
   let currentAudioPlayer = null;
   const runtimeCache = {};
+
+  // Keeps words visible while being rated under a rating filter until user explicitly changes filter/tab
+  const pinnedVisibleIds = new Set();
 
   // Sync Queue & Delayed Error Handling
   let syncDebounceTimer = null;
@@ -772,11 +800,13 @@
   }
 
   function resetPageAndRender() {
+    pinnedVisibleIds.clear();
     currentPage = 0;
     renderTable();
   }
 
   function switchTab(tab) {
+    pinnedVisibleIds.clear();
     currentTab = tab;
     currentPage = 0;
     document.getElementById('tabLearning').classList.toggle('active', tab === 'learning');
@@ -938,8 +968,9 @@
         return;
       }
 
+      const newId = Date.now() + Math.random();
       words.unshift({
-        id: Date.now() + Math.random(),
+        id: newId,
         word: formattedWord,
         rating: 0,
         done: false
@@ -1036,7 +1067,18 @@
   function setRating(id, ratingValue) {
     const item = words.find(w => w.id === id);
     if (item) {
-      item.rating = (item.rating === ratingValue) ? 0 : ratingValue;
+      // Pin this word so it stays visible while rating even if a rating filter is selected
+      pinnedVisibleIds.add(id);
+      item.rating = ratingValue;
+      queueGitHubSync(false);
+    }
+  }
+
+  function clearRating(id) {
+    const item = words.find(w => w.id === id);
+    if (item) {
+      pinnedVisibleIds.add(id);
+      item.rating = 0;
       queueGitHubSync(false);
     }
   }
@@ -1044,22 +1086,29 @@
   function toggleDone(id) {
     const item = words.find(w => w.id === id);
     if (item) {
+      pinnedVisibleIds.delete(id);
       item.done = !item.done;
       queueGitHubSync(false);
     }
   }
 
   function deleteWord(id) {
+    pinnedVisibleIds.delete(id);
     words = words.filter(w => w.id !== id);
     queueGitHubSync(false);
   }
 
   function renderStarsHTML(item) {
     const current = item.rating || 0;
-    let html = '<div class="stars" title="Rate this word">';
+    let html = '<div class="rating-wrap">';
+    html += '<div class="stars" title="Rate this word">';
     for (let i = 1; i <= 5; i++) {
       const cls = i <= current ? 'star-filled' : 'star-empty';
       html += `<span class="${cls}" onclick="setRating(${item.id}, ${i})">★</span>`;
+    }
+    html += '</div>';
+    if (current > 0) {
+      html += `<button class="btn-clear-rating" onclick="clearRating(${item.id})" title="Clear rating">×</button>`;
     }
     html += '</div>';
     return html;
@@ -1112,11 +1161,11 @@
     const ratingVal = document.getElementById('ratingFilter').value;
     if (ratingVal !== 'all') {
       const minRating = parseInt(ratingVal, 10);
-      if (minRating === 0) {
-        filtered = filtered.filter(w => !w.rating || w.rating === 0);
-      } else {
-        filtered = filtered.filter(w => (w.rating || 0) >= minRating);
-      }
+      filtered = filtered.filter(w => {
+        if (pinnedVisibleIds.has(w.id)) return true;
+        if (minRating === 0) return !w.rating || w.rating === 0;
+        return (w.rating || 0) >= minRating;
+      });
     }
 
     const tbody = document.getElementById('tableBody');
