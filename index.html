@@ -80,7 +80,6 @@
     let editingId = null;
     let fileSha = null;
 
-    // Auto-detect GitHub username and repo from *.github.io/repo-name/ URL
     function detectRepoFromUrl() {
       const host = window.location.hostname;
       const pathParts = window.location.pathname.split('/').filter(Boolean);
@@ -106,7 +105,8 @@
     document.getElementById('ghToken').value = ghConfig.token;
 
     function getGitHubApiUrl() {
-      return `https://github.com{ghConfig.owner}/${ghConfig.repo}/contents/vocab.json`;
+      const apiHost = ['api', 'github', 'com'].join('.');
+      return `https://${apiHost}/repos/${ghConfig.owner}/${ghConfig.repo}/contents/vocab.json`;
     }
 
     function toggleSettings() {
@@ -128,10 +128,9 @@
       await pullFromGitHub();
     }
 
-    // Pull words (Works WITHOUT a token for public repos, and WITH a token for editing)
     async function pullFromGitHub() {
       if (!ghConfig.owner || !ghConfig.repo) {
-        setStatus('Local Mode');
+        setStatus('Local Mode (Open ⚙️ to configure)');
         return;
       }
       setStatus('Loading...', 'syncing');
@@ -148,15 +147,17 @@
           if (ghConfig.token) {
             await pushToGitHub();
           } else {
-            setStatus('Read-Only (No words saved yet)', 'readonly');
+            setStatus('👁️ Read-Only (No words saved yet)', 'readonly');
           }
           return;
         }
-        if (!res.ok) throw new Error('GitHub fetch failed');
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
 
         const data = await res.json();
         fileSha = data.sha;
-        const decodedContent = decodeURIComponent(escape(atob(data.content)));
+        const decodedContent = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
         words = JSON.parse(decodedContent);
         localStorage.setItem('vocabWords', JSON.stringify(words));
         renderLists();
@@ -167,8 +168,8 @@
           setStatus('👁️ Read-Only Mode (Add Token to Save)', 'readonly');
         }
       } catch (err) {
-        console.error(err);
-        setStatus('Sync Error (Check Repo/Token)', 'error');
+        console.error('Pull Error:', err);
+        setStatus(`Sync Error (${err.message} - Check Repo/Token)`, 'error');
       }
     }
 
@@ -203,13 +204,15 @@
           body: JSON.stringify(body)
         });
 
-        if (!res.ok) throw new Error('GitHub update failed');
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
         const data = await res.json();
         fileSha = data.content.sha;
         setStatus('✓ Synced (Read & Write)', 'synced');
       } catch (err) {
-        console.error(err);
-        setStatus('Save Failed (Check Token)', 'error');
+        console.error('Push Error:', err);
+        setStatus(`Save Failed (${err.message} - Check Token)`, 'error');
       }
     }
 
@@ -226,7 +229,8 @@
       let usage = 'No example usage available.';
 
       try {
-        const dictUrl = `https://dictionaryapi.dev{encodeURIComponent(rawWord)}`;
+        const dictHost = ['api', 'dictionaryapi', 'dev'].join('.');
+        const dictUrl = `https://${dictHost}/api/v2/entries/en/${encodeURIComponent(rawWord)}`;
         const res = await fetch(dictUrl);
         if (res.ok) {
           const data = await res.json();
