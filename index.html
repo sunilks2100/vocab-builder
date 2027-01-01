@@ -6,9 +6,10 @@
   <title>GitHub Synced Vocabulary Builder</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 750px; margin: 30px auto; padding: 0 20px; background: #f3f4f6; color: #1f2937; }
-    .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
     .status-badge { font-size: 13px; padding: 5px 10px; border-radius: 20px; background: #e5e7eb; font-weight: 500; }
     .status-synced { background: #d1fae5; color: #065f46; }
+    .status-readonly { background: #dbeafe; color: #1e40af; }
     .status-syncing { background: #fef3c7; color: #92400e; }
     .status-error { background: #fee2e2; color: #991b1b; }
     
@@ -47,20 +48,20 @@
   <div class="header-bar">
     <h1>Vocabulary Builder</h1>
     <div>
-      <span id="syncStatus" class="status-badge">Local Mode</span>
-      <button class="btn-secondary" onclick="toggleSettings()">⚙️ GitHub Sync</button>
+      <span id="syncStatus" class="status-badge">Loading...</span>
+      <button class="btn-secondary" onclick="toggleSettings()">⚙️ Sync Token</button>
     </div>
   </div>
 
   <div id="settingsPanel" class="settings-panel">
-    <h3 style="margin-top:0;">GitHub Real-Time Sync Settings</h3>
-    <p style="font-size: 13px; color: #4b5563; margin-top: -8px;">Credentials stay in your browser and are never uploaded.</p>
+    <h3 style="margin-top:0;">Enable Editing & Cloud Save</h3>
+    <p style="font-size: 13px; color: #4b5563; margin-top: -8px;">Anyone can view your public list without a token. Enter your token here only on devices where you want to add or edit words.</p>
     <div class="settings-grid">
-      <input type="text" id="ghOwner" placeholder="GitHub Username (e.g., octocat)">
-      <input type="text" id="ghRepo" placeholder="Repository Name (e.g., vocab-builder)">
+      <input type="text" id="ghOwner" placeholder="GitHub Username">
+      <input type="text" id="ghRepo" placeholder="Repository Name">
       <input type="password" id="ghToken" class="full" placeholder="Fine-Grained Personal Access Token (Contents: Read & Write)">
     </div>
-    <button onclick="saveSettings()">Save & Sync Now</button>
+    <button onclick="saveSettings()">Save Token & Sync</button>
   </div>
 
   <div class="input-group">
@@ -79,13 +80,33 @@
     let editingId = null;
     let fileSha = null;
 
-    const ghConfig = JSON.parse(localStorage.getItem('ghVocabConfig')) || { owner: '', repo: '', token: '' };
+    // Auto-detect GitHub username and repo from *.github.io/repo-name/ URL
+    function detectRepoFromUrl() {
+      const host = window.location.hostname;
+      const pathParts = window.location.pathname.split('/').filter(Boolean);
+      if (host.endsWith('.github.io')) {
+        return {
+          owner: host.replace('.github.io', ''),
+          repo: pathParts[0] || `${host.replace('.github.io', '')}.github.io`
+        };
+      }
+      return { owner: '', repo: '' };
+    }
+
+    const detected = detectRepoFromUrl();
+    const savedConfig = JSON.parse(localStorage.getItem('ghVocabConfig')) || {};
+    const ghConfig = {
+      owner: savedConfig.owner || detected.owner,
+      repo: savedConfig.repo || detected.repo,
+      token: savedConfig.token || ''
+    };
+
     document.getElementById('ghOwner').value = ghConfig.owner;
     document.getElementById('ghRepo').value = ghConfig.repo;
     document.getElementById('ghToken').value = ghConfig.token;
 
     function getGitHubApiUrl() {
-      return 'https://' + 'github.com' + ghConfig.owner + '/' + ghConfig.repo + '/contents/vocab.json';
+      return `https://github.com{ghConfig.owner}/${ghConfig.repo}/contents/vocab.json`;
     }
 
     function toggleSettings() {
@@ -107,21 +128,28 @@
       await pullFromGitHub();
     }
 
+    // Pull words (Works WITHOUT a token for public repos, and WITH a token for editing)
     async function pullFromGitHub() {
-      if (!ghConfig.owner || !ghConfig.repo || !ghConfig.token) return;
-      setStatus('Syncing...', 'syncing');
+      if (!ghConfig.owner || !ghConfig.repo) {
+        setStatus('Local Mode');
+        return;
+      }
+      setStatus('Loading...', 'syncing');
+
+      const headers = { 'Accept': 'application/vnd.github.v3+json' };
+      if (ghConfig.token) {
+        headers['Authorization'] = `Bearer ${ghConfig.token}`;
+      }
 
       try {
-        const res = await fetch(getGitHubApiUrl(), {
-          headers: {
-            'Authorization': `Bearer ${ghConfig.token}`,
-            'Accept': 'application/vnd.github.v3+json'
-          },
-          cache: 'no-store'
-        });
+        const res = await fetch(getGitHubApiUrl(), { headers, cache: 'no-store' });
 
         if (res.status === 404) {
-          await pushToGitHub();
+          if (ghConfig.token) {
+            await pushToGitHub();
+          } else {
+            setStatus('Read-Only (No words saved yet)', 'readonly');
+          }
           return;
         }
         if (!res.ok) throw new Error('GitHub fetch failed');
@@ -132,10 +160,15 @@
         words = JSON.parse(decodedContent);
         localStorage.setItem('vocabWords', JSON.stringify(words));
         renderLists();
-        setStatus('✓ Synced with GitHub', 'synced');
+
+        if (ghConfig.token) {
+          setStatus('✓ Synced (Read & Write)', 'synced');
+        } else {
+          setStatus('👁️ Read-Only Mode (Add Token to Save)', 'readonly');
+        }
       } catch (err) {
         console.error(err);
-        setStatus('Sync Error (Check Token)', 'error');
+        setStatus('Sync Error (Check Repo/Token)', 'error');
       }
     }
 
@@ -143,9 +176,13 @@
       localStorage.setItem('vocabWords', JSON.stringify(words));
       renderLists();
 
-      if (!ghConfig.owner || !ghConfig.repo || !ghConfig.token) return;
-      setStatus('Saving to GitHub...', 'syncing');
+      if (!ghConfig.token) {
+        setStatus('⚠️ Saved Locally Only (Enter Token to Sync)', 'error');
+        document.getElementById('settingsPanel').classList.add('open');
+        return;
+      }
 
+      setStatus('Saving to GitHub...', 'syncing');
       const jsonString = JSON.stringify(words, null, 2);
       const base64Content = btoa(unescape(encodeURIComponent(jsonString)));
 
@@ -169,10 +206,10 @@
         if (!res.ok) throw new Error('GitHub update failed');
         const data = await res.json();
         fileSha = data.content.sha;
-        setStatus('✓ Synced with GitHub', 'synced');
+        setStatus('✓ Synced (Read & Write)', 'synced');
       } catch (err) {
         console.error(err);
-        setStatus('Save Failed (Conflict/Auth)', 'error');
+        setStatus('Save Failed (Check Token)', 'error');
       }
     }
 
@@ -189,7 +226,7 @@
       let usage = 'No example usage available.';
 
       try {
-        const dictUrl = 'https://' + 'api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(rawWord);
+        const dictUrl = `https://dictionaryapi.dev{encodeURIComponent(rawWord)}`;
         const res = await fetch(dictUrl);
         if (res.ok) {
           const data = await res.json();
@@ -315,7 +352,7 @@
     }
 
     renderLists();
-    if (ghConfig.token) pullFromGitHub();
+    pullFromGitHub();
   </script>
 </body>
 </html>
