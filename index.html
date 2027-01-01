@@ -131,7 +131,7 @@
       padding: 2px 6px;
     }
 
-    /* Fixed-Column Table Styling (Prevents Column Shift on Show More/Less) */
+    /* Fixed-Column Table Styling */
     .table-wrapper {
       background: #ffffff;
       border: 1px solid #e2e8f0;
@@ -451,6 +451,12 @@
   let currentAudioPlayer = null;
   const runtimeCache = {};
 
+  // Sync Queue & Delayed Error Handling
+  let syncDebounceTimer = null;
+  let errorDelayTimer = null;
+  let isPushing = false;
+  let hasPendingPush = false;
+
   const PAGE_STEP = 10;
   let visibleLimit = PAGE_STEP;
 
@@ -495,16 +501,31 @@
     return `https://${apiHost}/repos/${ghConfig.owner}/${ghConfig.repo}/contents/vocab.json`;
   }
 
-  function showError(text, openPanel = false) {
-    const el = document.getElementById('syncStatus');
-    el.textContent = text;
-    el.className = 'status-badge status-error';
-    if (openPanel) {
-      document.getElementById('settingsPanel').classList.add('open');
+  // Show error immediately if immediate=true (like missing token), otherwise wait 5 seconds
+  function scheduleError(text, openPanel = false, immediate = false) {
+    if (errorDelayTimer) clearTimeout(errorDelayTimer);
+
+    const displayFn = () => {
+      const el = document.getElementById('syncStatus');
+      el.textContent = text;
+      el.className = 'status-badge status-error';
+      if (openPanel) {
+        document.getElementById('settingsPanel').classList.add('open');
+      }
+    };
+
+    if (immediate) {
+      displayFn();
+    } else {
+      errorDelayTimer = setTimeout(displayFn, 5000);
     }
   }
 
   function clearError() {
+    if (errorDelayTimer) {
+      clearTimeout(errorDelayTimer);
+      errorDelayTimer = null;
+    }
     const el = document.getElementById('syncStatus');
     el.textContent = '';
     el.className = 'status-badge';
@@ -538,7 +559,7 @@
 
       if (res.status === 404) {
         if (ghConfig.token && words.length > 0) {
-          await pushToGitHub();
+          queueGitHubSync(true);
         }
         return;
       }
@@ -560,7 +581,7 @@
         const existingIds = new Set(remoteWords.map(w => w.id));
         const newLocal = words.filter(w => !existingIds.has(w.id));
         words = [...newLocal, ...remoteWords];
-        await pushToGitHub();
+        queueGitHubSync(true);
       } else {
         words = remoteWords;
         localStorage.setItem('vocabWords', JSON.stringify(words));
@@ -569,11 +590,12 @@
       clearError();
     } catch (err) {
       console.error('Pull Error:', err);
-      showError(`Sync Error (${err.message})`, true);
+      scheduleError(`Sync Error (${err.message})`, true, false);
     }
   }
 
-  async function pushToGitHub() {
+  // Debounces rapid edits (waits 1.2s after last change) and serializes GitHub saves so SHA never conflicts
+  function queueGitHubSync(immediate = false) {
     const cleanPayload = words.map(w => ({
       id: w.id,
       word: formatWord(w.word),
@@ -585,9 +607,31 @@
     renderTable();
 
     if (!ghConfig.token) {
-      showError('Token required to save to GitHub', true);
+      scheduleError('Token required to save to GitHub', true, true);
       return;
     }
+
+    if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = setTimeout(() => {
+      executeQueuedPush();
+    }, immediate ? 0 : 1200);
+  }
+
+  async function executeQueuedPush() {
+    if (isPushing) {
+      hasPendingPush = true;
+      return;
+    }
+
+    isPushing = true;
+    hasPendingPush = false;
+
+    const cleanPayload = words.map(w => ({
+      id: w.id,
+      word: formatWord(w.word),
+      rating: w.rating || 0,
+      done: !!w.done
+    }));
 
     const jsonString = JSON.stringify(cleanPayload, null, 2);
     const base64Content = btoa(unescape(encodeURIComponent(jsonString)));
@@ -609,15 +653,37 @@
         body: JSON.stringify(body)
       });
 
-      if (!res.ok) {
+      if (res.status === 409) {
+        // Automatic silent recovery if SHA was stale: refresh SHA and retry once
+        const latestRes = await fetch(getGitHubApiUrl(), {
+          headers: {
+            'Authorization': `Bearer ${ghConfig.token}`,
+            'Accept': 'application/vnd.github.v3+json'
+          },
+          cache: 'no-store'
+        });
+        if (latestRes.ok) {
+          const latestData = await latestRes.json();
+          fileSha = latestData.sha;
+          hasPendingPush = true;
+        } else {
+          throw new Error('HTTP 409');
+        }
+      } else if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
+      } else {
+        const data = await res.json();
+        fileSha = data.content.sha;
+        clearError();
       }
-      const data = await res.json();
-      fileSha = data.content.sha;
-      clearError();
     } catch (err) {
       console.error('Push Error:', err);
-      showError(`Sync Error (${err.message})`, true);
+      scheduleError(`Sync Error (${err.message})`, true, false);
+    } finally {
+      isPushing = false;
+      if (hasPendingPush) {
+        executeQueuedPush();
+      }
     }
   }
 
@@ -761,6 +827,8 @@
     const formattedWord = formatWord(rawText);
     if (!formattedWord) return;
 
+    // Clear input immediately so user can keep typing fast
+    if (overrideWord === null) input.value = '';
     hideSuggestions();
     btn.disabled = true;
     btn.textContent = 'Checking...';
@@ -786,19 +854,18 @@
       }
 
       words.unshift({
-        id: Date.now(),
+        id: Date.now() + Math.random(),
         word: formattedWord,
         rating: 0,
         done: false
       });
 
-      input.value = '';
       btn.disabled = false;
       btn.textContent = '+ Add Word';
       switchTab('learning');
-      await pushToGitHub();
+      queueGitHubSync(false);
     } catch (err) {
-      showError('Lookup failed (check internet connection)');
+      scheduleError('Lookup failed (check internet connection)', false, false);
       btn.disabled = false;
       btn.textContent = '+ Add Word';
     }
@@ -881,25 +948,25 @@
     if (e.key === 'Escape') closeModal();
   });
 
-  async function setRating(id, ratingValue) {
+  function setRating(id, ratingValue) {
     const item = words.find(w => w.id === id);
     if (item) {
       item.rating = (item.rating === ratingValue) ? 0 : ratingValue;
-      await pushToGitHub();
+      queueGitHubSync(false);
     }
   }
 
-  async function toggleDone(id) {
+  function toggleDone(id) {
     const item = words.find(w => w.id === id);
     if (item) {
       item.done = !item.done;
-      await pushToGitHub();
+      queueGitHubSync(false);
     }
   }
 
-  async function deleteWord(id) {
+  function deleteWord(id) {
     words = words.filter(w => w.id !== id);
-    await pushToGitHub();
+    queueGitHubSync(false);
   }
 
   function renderStarsHTML(item) {
