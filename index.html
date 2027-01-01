@@ -427,7 +427,6 @@
   let currentAudioPlayer = null;
   const runtimeCache = {};
 
-  // Pagination state (shows 10 rows initially)
   const PAGE_STEP = 10;
   let visibleLimit = PAGE_STEP;
 
@@ -438,7 +437,9 @@
   }
 
   function getGoogleSearchUrl(word) {
-    return `https://google.com{encodeURIComponent(word.toLowerCase())}`;
+    const url = new URL('https://google.com');
+    url.searchParams.set('q', word.toLowerCase());
+    return url.toString();
   }
 
   function detectRepoFromUrl() {
