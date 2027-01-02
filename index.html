@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>English Vocabulary Scanner</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="container">
@@ -43,7 +43,8 @@
         <button id="clearInputBtn" class="btn-clear-input" onclick="clearUnifiedInput()" title="Clear" style="display:none;">✕</button>
       </div>
       <button class="btn-primary" onclick="addWord()" id="addBtn">+ Add</button>
-      <button class="btn-secondary" onclick="triggerFileUpload()" id="fileBtn" title="Import comma or newline separated words from a text file">📄 Add from File</button>
+      <button class="btn-secondary" onclick="triggerFileUpload()" id="fileBtn" title="Words should be comma or new line separated">📄 Add from File</button>
+      <button class="btn-secondary" onclick="openBulkModal()" id="bulkBtn" title="Words should be comma or new line separated">📝 Add Multiple Words</button>
       <input type="file" id="wordFileInput" accept=".txt,.csv,text/plain" style="display:none;" onchange="handleFileUpload(event)">
     </div>
 
@@ -81,6 +82,7 @@
   <button class="btn-undo" onclick="undoDelete()">Undo</button>
 </div>
 
+<!-- Word Detail Popup Note Modal -->
 <div id="wordModal" class="modal-overlay" onclick="if(event.target===this) closeModal()">
   <div class="modal-card">
     <div class="modal-header">
@@ -95,8 +97,28 @@
   </div>
 </div>
 
-<script src="api.js?v=3"></script>
-<script src="sync.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<!-- Add Multiple Words Popup Modal -->
+<div id="bulkModal" class="modal-overlay" onclick="if(event.target===this) closeBulkModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <h2 class="modal-title" style="font-size:18px;">Add Multiple Words</h2>
+        <div class="modal-ipa" style="font-family:inherit;">Enter words separated by commas or new lines</div>
+      </div>
+      <button class="modal-close" onclick="closeBulkModal()" title="Close">✕</button>
+    </div>
+    <textarea id="bulkTextarea" class="bulk-textarea" rows="7" placeholder="Example:&#10;Ephemeral, Ubiquitous&#10;Serendipity&#10;Pragmatic"></textarea>
+    <div id="bulkStatus" class="bulk-status"></div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="clearBulkTextarea()" id="bulkClearBtn">Clear</button>
+      <button class="btn-secondary" onclick="closeBulkModal()" id="bulkCloseBtn">Close</button>
+      <button class="btn-primary" onclick="submitBulkWords()" id="bulkAddBtn">+ Add</button>
+    </div>
+  </div>
+</div>
+
+<script src="api.js?v=4"></script>
+<script src="sync.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
