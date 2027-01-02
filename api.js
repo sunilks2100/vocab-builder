@@ -1,67 +1,3 @@
-const runtimeCache = {};
-let currentAudioPlayer = null;
-
-function formatWord(str) {
-  const clean = str
-    .replace(/[^a-zA-Z\s'-]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!clean) return '';
-  return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
-}
-
-function deduplicateWords(list) {
-  const seen = new Set();
-  const unique = [];
-  for (const item of list) {
-    const formatted = formatWord(item.word);
-    if (!formatted) continue;
-    const key = formatted.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      unique.push({
-        id: item.id || (Date.now() + Math.random()),
-        word: formatted,
-        rating: item.rating || 0,
-        done: !!item.done
-      });
-    }
-  }
-  return unique;
-}
-
-function getGoogleSearchUrl(word) {
-  const host = ['www', 'google', 'com'].join('.');
-  const url = new URL('https://' + host + '/search');
-  url.searchParams.set('q', word.toLowerCase() + ' meaning and pronunciation');
-  return url.toString();
-}
-
-async function fetchWithMobileRetry(url, options = {}) {
-  try {
-    return await fetch(url, options);
-  } catch (err) {
-    await new Promise(function(resolve) { setTimeout(resolve, 1500); });
-    return await fetch(url, options);
-  }
-}
-
-async function fetchSpellingSuggestions(wrongWord) {
-  try {
-    const host = ['api', 'datamuse', 'com'].join('.');
-    const res = await fetchWithMobileRetry('https://' + host + '/sug?s=' + encodeURIComponent(wrongWord) + '&max=6');
-    if (!res.ok) return [];
-    const list = await res.json();
-    const existingKeys = new Set(words.map(w => w.word.toLowerCase()));
-    return list
-      .map(item => formatWord(item.word))
-      .filter(w => w && w.toLowerCase() !== wrongWord.toLowerCase() && !existingKeys.has(w.toLowerCase()))
-      .slice(0, 5);
-  } catch (e) {
-    return [];
-  }
-}
-
 async function fetchWordDetailsLive(word) {
   const key = word.toLowerCase();
   if (runtimeCache[key]) return runtimeCache[key];
@@ -120,7 +56,8 @@ async function fetchWordDetailsLive(word) {
       const dmRes = await fetchWithMobileRetry('https://' + dmHost + '/words?sp=' + encodeURIComponent(key) + '&md=d&max=1');
       if (dmRes.ok) {
         const dmData = await dmRes.json();
-        if (dmData[0] && dmData[0].defs) {
+        // Only accept Datamuse definitions if the returned word is an EXACT spelling match
+        if (dmData[0] && dmData[0].word && dmData[0].word.toLowerCase() === key && dmData[0].defs) {
           dmData[0].defs.slice(0, 4).forEach(function(rawDef) {
             const parts = rawDef.split('\t');
             result.meanings.push({ pos: parts[0] || 'def', def: parts[1] || rawDef });
@@ -150,35 +87,4 @@ async function fetchWordDetailsLive(word) {
 
   runtimeCache[key] = result;
   return result;
-}
-
-async function playPronunciation(wordText, accent) {
-  if (currentAudioPlayer) {
-    currentAudioPlayer.pause();
-    currentAudioPlayer = null;
-  }
-  window.speechSynthesis.cancel();
-
-  const details = await fetchWordDetailsLive(wordText);
-  const audioUrl = accent === 'en-US' ? details.audioUS : details.audioUK;
-
-  if (audioUrl) {
-    currentAudioPlayer = new Audio(audioUrl);
-    currentAudioPlayer.play().catch(function() { speakFallback(wordText, accent); });
-  } else {
-    speakFallback(wordText, accent);
-  }
-}
-
-function speakFallback(text, accent) {
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = accent;
-  const voices = window.speechSynthesis.getVoices();
-  const matchedVoice = voices.find(v => v.lang.replace('_', '-') === accent);
-  if (matchedVoice) utterance.voice = matchedVoice;
-  window.speechSynthesis.speak(utterance);
-}
-
-if (typeof window.speechSynthesis !== 'undefined') {
-  window.speechSynthesis.onvoiceschanged = function() { window.speechSynthesis.getVoices(); };
 }
