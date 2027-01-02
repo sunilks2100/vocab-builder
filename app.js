@@ -101,7 +101,7 @@ function resetPageAndRender() {
 }
 
 function switchTab(tab) {
-  if (tab === 'removed' && !hasAdminToken()) return;
+  if (tab === 'removed' && !isWriteModeEnabled()) return;
 
   pinnedVisibleIds.clear();
   currentTab = tab;
@@ -141,7 +141,7 @@ function renderNotePage(noteType) {
   const els = getNoteElements(noteType);
   if (!els.viewBox) return;
 
-  const isOwner = hasAdminToken();
+  const isOwner = isWriteModeEnabled();
   const isEditing = isOwner && editingNoteType === noteType;
   const fullText = noteType === 'usage' ? usageText : suffixText;
   const placeholder = noteType === 'usage'
@@ -180,7 +180,7 @@ function renderNotePage(noteType) {
 }
 
 function enableNoteEdit(noteType) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   editingNoteType = noteType;
   const els = getNoteElements(noteType);
   els.editBox.value = noteType === 'usage' ? usageText : suffixText;
@@ -194,7 +194,7 @@ function cancelNoteEdit(noteType) {
 }
 
 async function saveNoteText(noteType) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   const els = getNoteElements(noteType);
   const updated = els.editBox.value;
   if (noteType === 'usage') {
@@ -270,7 +270,7 @@ function locateExistingWord(id) {
 }
 
 function moveExistingToLearn(id) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   hideNotice();
   const target = words.find(function(w) { return w.id === id; });
   if (!target) return;
@@ -286,7 +286,7 @@ function moveExistingToLearn(id) {
 }
 
 async function processBulkWordText(rawText, sourceLabel, progressCallback) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   const rawTokens = rawText.split(/[\r\n,]+/);
   const activeKeys = new Set(words.filter(function(w) { return !w.removed; }).map(function(w) { return w.word.toLowerCase(); }));
   const seenInBatch = new Set();
@@ -377,7 +377,7 @@ async function processBulkWordText(rawText, sourceLabel, progressCallback) {
 }
 
 function triggerFileUpload() {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   isFilePickerOpen = true;
   if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
   if (errorDelayTimer) clearTimeout(errorDelayTimer);
@@ -388,7 +388,7 @@ function triggerFileUpload() {
 
 async function handleFileUpload(event) {
   isFilePickerOpen = false;
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   const file = event.target.files && event.target.files[0];
   if (!file) {
     if (hasUnsyncedChanges) executeQueuedPush();
@@ -422,7 +422,7 @@ async function handleFileUpload(event) {
 }
 
 function openBulkModal() {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   document.getElementById('bulkStatus').textContent = '';
   document.getElementById('bulkModal').classList.add('open');
   setTimeout(function() {
@@ -442,7 +442,7 @@ function clearBulkTextarea() {
 }
 
 async function submitBulkWords() {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   const box = document.getElementById('bulkTextarea');
   const rawText = box.value.trim();
   const statusEl = document.getElementById('bulkStatus');
@@ -480,7 +480,7 @@ async function submitBulkWords() {
 }
 
 async function addWord(overrideWord) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   const input = document.getElementById('wordInput');
   const clearBtn = document.getElementById('clearInputBtn');
   const btn = document.getElementById('addBtn');
@@ -597,7 +597,7 @@ document.addEventListener('keydown', function(e) {
 });
 
 function setRating(id, ratingValue) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   const item = words.find(function(w) { return w.id === id; });
   if (item) {
     pinnedVisibleIds.add(id);
@@ -607,7 +607,7 @@ function setRating(id, ratingValue) {
 }
 
 function clearRating(id) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   const item = words.find(function(w) { return w.id === id; });
   if (item) {
     pinnedVisibleIds.add(id);
@@ -617,7 +617,7 @@ function clearRating(id) {
 }
 
 function toggleDone(id) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   const item = words.find(function(w) { return w.id === id; });
   if (item) {
     pinnedVisibleIds.delete(id);
@@ -627,7 +627,7 @@ function toggleDone(id) {
 }
 
 function deleteWord(id) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   const item = words.find(function(w) { return w.id === id; });
   if (!item) return;
 
@@ -639,13 +639,13 @@ function deleteWord(id) {
 }
 
 function permanentlyDeleteWord(id) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
   words = words.filter(function(w) { return w.id !== id; });
   queueGitHubSync(false);
 }
 
 function renderStarsHTML(item) {
-  const isOwner = hasAdminToken();
+  const isOwner = isWriteModeEnabled();
   const current = item.rating || 0;
   let html = '<div class="rating-wrap"><div class="stars"' + (isOwner ? ' title="Rate this word"' : '') + '>';
   for (let i = 1; i <= 5; i++) {
@@ -731,7 +731,7 @@ function renderPagination(totalItems, currentEndOrPage, isNoteMode) {
 }
 
 function renderTable() {
-  const isOwner = hasAdminToken();
+  const isOwner = isWriteModeEnabled();
   const toLearn = words.filter(function(w) { return !w.removed && !w.done; });
   const completed = words.filter(function(w) { return !w.removed && w.done; });
   const removed = words.filter(function(w) { return w.removed; });
