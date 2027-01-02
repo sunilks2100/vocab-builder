@@ -1,4 +1,6 @@
 let fileSha = null;
+let suffixFileSha = null;
+let usageFileSha = null;
 let syncDebounceTimer = null;
 let errorDelayTimer = null;
 let isPushing = false;
@@ -31,12 +33,13 @@ document.getElementById('ghOwner').value = ghConfig.owner;
 document.getElementById('ghRepo').value = ghConfig.repo;
 document.getElementById('ghToken').value = ghConfig.token;
 
-function getGitHubApiUrl() {
+function getGitHubApiUrl(filename) {
   const host = ['api', 'github', 'com'].join('.');
-  return 'https://' + host + '/repos/' + ghConfig.owner + '/' + ghConfig.repo + '/contents/vocab.json';
+  const target = filename || 'vocab.json';
+  return 'https://' + host + '/repos/' + ghConfig.owner + '/' + ghConfig.repo + '/contents/' + target;
 }
 
-function scheduleError(text, openPanel = false, immediate = false) {
+function scheduleError(text, openPanel, immediate) {
   if (isFilePickerOpen) return;
   if (errorDelayTimer) clearTimeout(errorDelayTimer);
 
@@ -80,9 +83,11 @@ async function saveSettings() {
   } else {
     await pullFromGitHub(false);
   }
+  await pullNoteFromGitHub('suffixes');
+  await pullNoteFromGitHub('usage');
 }
 
-async function pullFromGitHub(pushLocalAfter = false) {
+async function pullFromGitHub(pushLocalAfter) {
   if (!ghConfig.owner || !ghConfig.repo || isFilePickerOpen) return;
 
   const headers = { 'Accept': 'application/vnd.github.v3+json' };
@@ -91,7 +96,7 @@ async function pullFromGitHub(pushLocalAfter = false) {
   }
 
   try {
-    const res = await fetchWithMobileRetry(getGitHubApiUrl(), { headers, cache: 'no-store' });
+    const res = await fetchWithMobileRetry(getGitHubApiUrl('vocab.json'), { headers: headers, cache: 'no-store' });
 
     if (res.status === 404) {
       if (ghConfig.token && words.length > 0) {
@@ -111,9 +116,9 @@ async function pullFromGitHub(pushLocalAfter = false) {
     const hadRemoteDuplicates = remoteWords.length < rawRemote.length;
 
     if (pushLocalAfter) {
-      const existingKeys = new Set(remoteWords.map(w => w.word.toLowerCase()));
-      const newLocal = words.filter(w => !existingKeys.has(w.word.toLowerCase()));
-      words = deduplicateWords([...newLocal, ...remoteWords]);
+      const existingKeys = new Set(remoteWords.map(function(w) { return w.word.toLowerCase(); }));
+      const newLocal = words.filter(function(w) { return !existingKeys.has(w.word.toLowerCase()); });
+      words = deduplicateWords([].concat(newLocal, remoteWords));
       queueGitHubSync(true);
     } else {
       words = remoteWords;
@@ -132,7 +137,94 @@ async function pullFromGitHub(pushLocalAfter = false) {
   }
 }
 
-function queueGitHubSync(immediate = false) {
+async function pullNoteFromGitHub(noteType) {
+  if (!ghConfig.owner || !ghConfig.repo || isFilePickerOpen) return;
+
+  const isUsage = noteType === 'usage';
+  const filename = isUsage ? 'correct_usage.txt' : 'suffixes.txt';
+  const storageKey = isUsage ? 'vocabCorrectUsage' : 'vocabSuffixes';
+
+  const headers = { 'Accept': 'application/vnd.github.v3+json' };
+  if (ghConfig.token) {
+    headers['Authorization'] = 'Bearer ' + ghConfig.token;
+  }
+
+  try {
+    const res = await fetchWithMobileRetry(getGitHubApiUrl(filename), { headers: headers, cache: 'no-store' });
+    if (res.status === 404 || !res.ok) return;
+
+    const data = await res.json();
+    if (isUsage) {
+      usageFileSha = data.sha;
+    } else {
+      suffixFileSha = data.sha;
+    }
+    const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
+    if (isUsage) {
+      usageText = decoded;
+    } else {
+      suffixText = decoded;
+    }
+    localStorage.setItem(storageKey, decoded);
+    if (typeof renderNotePage === 'function' && currentTab === noteType) {
+      renderNotePage(noteType);
+    }
+  } catch (e) {}
+}
+
+async function pushNoteToGitHub(noteType, textToSave) {
+  const isUsage = noteType === 'usage';
+  const filename = isUsage ? 'correct_usage.txt' : 'suffixes.txt';
+  const storageKey = isUsage ? 'vocabCorrectUsage' : 'vocabSuffixes';
+  const label = isUsage ? 'correct usage notes' : 'suffixes notes';
+
+  localStorage.setItem(storageKey, textToSave);
+  if (!ghConfig.owner || !ghConfig.repo) return;
+
+  if (!ghConfig.token) {
+    scheduleError('Token required to save to GitHub', true, true);
+    return;
+  }
+
+  const base64Content = btoa(unescape(encodeURIComponent(textToSave)));
+  const currentSha = isUsage ? usageFileSha : suffixFileSha;
+  const body = {
+    message: 'Update ' + label + ' (' + new Date().toLocaleTimeString() + ')',
+    content: base64Content
+  };
+  if (currentSha) body.sha = currentSha;
+
+  try {
+    const res = await fetchWithMobileRetry(getGitHubApiUrl(filename), {
+      method: 'PUT',
+      headers: {
+        'Authorization': 'Bearer ' + ghConfig.token,
+        'Accept': 'application/vnd.github.v3+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+
+    if (res.status === 409) {
+      await pullNoteFromGitHub(noteType);
+      return pushNoteToGitHub(noteType, textToSave);
+    }
+    if (!res.ok) {
+      throw new Error('HTTP ' + res.status);
+    }
+    const data = await res.json();
+    if (isUsage) {
+      usageFileSha = data.content.sha;
+    } else {
+      suffixFileSha = data.content.sha;
+    }
+    clearError();
+  } catch (err) {
+    scheduleError('Note Sync Error (' + err.message + ')', true, false);
+  }
+}
+
+function queueGitHubSync(immediate) {
   words = deduplicateWords(words);
   hasUnsyncedChanges = true;
   localStorage.setItem('vocabWords', JSON.stringify(words));
@@ -170,7 +262,7 @@ async function executeQueuedPush() {
   if (fileSha) body.sha = fileSha;
 
   try {
-    const res = await fetchWithMobileRetry(getGitHubApiUrl(), {
+    const res = await fetchWithMobileRetry(getGitHubApiUrl('vocab.json'), {
       method: 'PUT',
       headers: {
         'Authorization': 'Bearer ' + ghConfig.token,
@@ -181,7 +273,7 @@ async function executeQueuedPush() {
     });
 
     if (res.status === 409) {
-      const latestRes = await fetchWithMobileRetry(getGitHubApiUrl(), {
+      const latestRes = await fetchWithMobileRetry(getGitHubApiUrl('vocab.json'), {
         headers: {
           'Authorization': 'Bearer ' + ghConfig.token,
           'Accept': 'application/vnd.github.v3+json'
