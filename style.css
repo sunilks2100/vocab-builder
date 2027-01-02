@@ -79,7 +79,7 @@ h1 { font-size: 20px; font-weight: 700; margin: 0; color: #0f172a; }
   box-shadow: 0 2px 4px rgba(91, 70, 246, 0.25);
 }
 
-/* Filter & Add Toolbar */
+/* Unified Search/Add & Filter Toolbar */
 .controls-row {
   display: flex;
   gap: 8px;
@@ -88,7 +88,14 @@ h1 { font-size: 20px; font-weight: 700; margin: 0; color: #0f172a; }
   align-items: center;
   flex-shrink: 0;
 }
-.add-box { display: flex; gap: 6px; flex: 1; min-width: 260px; max-width: 480px; }
+.add-box { display: flex; gap: 6px; flex: 1; min-width: 260px; max-width: 560px; }
+.input-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
 input, select {
   padding: 6px 10px;
   font-size: 13px;
@@ -99,8 +106,22 @@ input, select {
   font-family: inherit;
 }
 input:focus, select:focus { outline: none; border-color: #5b46f6; }
-.add-box input[type="text"] { flex: 1; min-width: 0; }
-.search-input { width: 170px; }
+.input-wrap input[type="text"] {
+  width: 100%;
+  padding-right: 26px;
+}
+.btn-clear-input {
+  position: absolute;
+  right: 6px;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+  line-height: 1;
+}
+.btn-clear-input:hover { color: #334155; }
 
 .btn-primary {
   background: #5b46f6; color: #ffffff; border: none;
@@ -411,10 +432,9 @@ tbody tr.highlight-row {
   .tabs-row { gap: 6px; margin-bottom: 8px; }
   .tab-btn { padding: 5px 10px; font-size: 12px; }
   .controls-row { gap: 6px; margin-bottom: 8px; }
-  .add-box { min-width: 100%; max-width: 100%; }
+  .add-box { min-width: 0; max-width: 100%; flex: 1; }
   .btn-secondary { padding: 6px 8px; font-size: 12px; }
-  .search-input { flex: 1; min-width: 0; width: auto; }
-  select { max-width: 115px; padding: 6px 6px; font-size: 12px; }
+  select { max-width: 110px; padding: 6px 6px; font-size: 12px; }
 
   col.col-word { width: 37%; }
   col.col-audio { width: 21%; }
