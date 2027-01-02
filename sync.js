@@ -6,6 +6,7 @@ let errorDelayTimer = null;
 let isPushing = false;
 let hasPendingPush = false;
 let hasUnsyncedChanges = false;
+let pendingNoteSync = null;
 let isFilePickerOpen = false;
 
 function detectRepoFromUrl() {
@@ -22,8 +23,8 @@ function detectRepoFromUrl() {
 }
 
 function isExactAdminUrl() {
-  const search = window.location.search;
-  const hash = window.location.hash;
+  const search = window.location.search.trim();
+  const hash = window.location.hash.trim();
   return search === '?admin' || hash === '#admin';
 }
 
@@ -51,11 +52,6 @@ function applyAccessModeUI() {
   if (input) {
     input.placeholder = writeEnabled ? 'Search or add word...' : 'Search word...';
   }
-
-  // When ?admin is used without a saved token yet, open the token box so you can paste & save it
-  if (isExactAdminUrl() && !hasAdminToken()) {
-    document.getElementById('settingsPanel').classList.add('open');
-  }
 }
 
 document.getElementById('ghOwner').value = ghConfig.owner;
@@ -67,6 +63,16 @@ function getGitHubApiUrl(filename) {
   const host = ['api', 'github', 'com'].join('.');
   const target = filename || 'vocab.json';
   return 'https://' + host + '/repos/' + ghConfig.owner + '/' + ghConfig.repo + '/contents/' + target;
+}
+
+function promptForTokenToSave() {
+  const panel = document.getElementById('settingsPanel');
+  panel.classList.add('open');
+  const el = document.getElementById('syncStatus');
+  el.textContent = 'Enter token to save changes';
+  el.className = 'status-badge status-error';
+  const tokenInput = document.getElementById('ghToken');
+  if (tokenInput) tokenInput.focus();
 }
 
 function scheduleError(text, openPanel, immediate) {
@@ -111,11 +117,25 @@ async function saveSettings() {
 
   if (typeof renderTable === 'function') renderTable();
 
-  if (hasAdminToken() && words.length > 0 && !fileSha) {
-    await pullFromGitHub(true);
+  if (hasAdminToken()) {
+    // Push any changes made before the token was entered
+    if (hasUnsyncedChanges) {
+      await executeQueuedPush();
+    } else if (words.length > 0 && !fileSha) {
+      await pullFromGitHub(true);
+    } else {
+      await pullFromGitHub(false);
+    }
+
+    if (pendingNoteSync) {
+      const noteToPush = pendingNoteSync;
+      pendingNoteSync = null;
+      await pushNoteToGitHub(noteToPush.noteType, noteToPush.text);
+    }
   } else {
     await pullFromGitHub(false);
   }
+
   await pullNoteFromGitHub('suffixes');
   await pullNoteFromGitHub('usage');
 }
@@ -218,8 +238,10 @@ async function pushNoteToGitHub(noteType, textToSave) {
   localStorage.setItem(storageKey, textToSave);
   if (!ghConfig.owner || !ghConfig.repo) return;
 
+  // Ask for token only when saving a change if token is missing
   if (!hasAdminToken()) {
-    scheduleError('Token required to save to GitHub', true, true);
+    pendingNoteSync = { noteType: noteType, text: textToSave };
+    promptForTokenToSave();
     return;
   }
 
@@ -271,8 +293,9 @@ function queueGitHubSync(immediate) {
 
   if (isFilePickerOpen) return;
 
+  // Ask for token only when user makes a change and no token is saved yet
   if (!hasAdminToken()) {
-    scheduleError('Token required to save to GitHub', true, true);
+    promptForTokenToSave();
     return;
   }
 
