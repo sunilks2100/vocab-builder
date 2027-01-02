@@ -414,7 +414,7 @@ tbody tr.highlight-row {
   border-color: #fecaca;
 }
 
-/* Suffixes & Correct Usage Notes Pages */
+/* Rich Notes Pages (Suffixes, Correct Usage, Sounds Rules, Roots) */
 .suffixes-wrapper {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -448,31 +448,46 @@ tbody tr.highlight-row {
   gap: 6px;
   align-items: center;
 }
-.suffix-view-box {
+.suffix-view-box,
+.rich-editor {
   flex: 1;
-  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.65;
   color: #1e293b;
-  white-space: pre-wrap;
   word-break: break-word;
+}
+.suffix-view-box {
+  overflow-y: auto;
   padding: 4px 2px;
 }
-.suffix-edit-box {
-  flex: 1;
+.rich-editor {
   width: 100%;
-  resize: none;
-  font-size: 14px;
-  line-height: 1.6;
+  overflow-y: auto;
   padding: 10px 12px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   background: #f8fafc;
-  color: #0f172a;
+  outline: none;
 }
-.suffix-edit-box:focus {
+.rich-editor:focus {
   background: #ffffff;
   border-color: #5b46f6;
+}
+.rich-editor:empty:before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+}
+.note-mark {
+  background-color: #fef08a;
+  color: #0f172a;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.fmt-btn {
+  padding: 5px 9px;
+  font-size: 12.5px;
 }
 
 /* Bottom Single-Page Pagination */
