@@ -124,7 +124,6 @@ function switchTab(tab) {
   renderTable();
 }
 
-// Notes View, Edit & Pagination Functions (Suffixes & Correct Usage)
 function getNoteElements(noteType) {
   const prefix = noteType === 'usage' ? 'usage' : 'suffix';
   return {
@@ -138,6 +137,8 @@ function getNoteElements(noteType) {
 
 function renderNotePage(noteType) {
   const els = getNoteElements(noteType);
+  if (!els.viewBox) return;
+
   const isEditing = editingNoteType === noteType;
   const fullText = noteType === 'usage' ? usageText : suffixText;
   const placeholder = noteType === 'usage'
