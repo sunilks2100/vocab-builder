@@ -1,5 +1,89 @@
 [
   {
+    "id": 1798871437937.4978,
+    "word": "Excursions",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437938.9478,
+    "word": "Morbid",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437939.6687,
+    "word": "Mania",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437940.4656,
+    "word": "Egomaniac",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437941.2708,
+    "word": "Alternate",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437942.4656,
+    "word": "Alternative",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437943.9766,
+    "word": "Altercation",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437944.9397,
+    "word": "Alteration",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437945.8647,
+    "word": "Quarrel",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437946.597,
+    "word": "Profanity",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437947.9346,
+    "word": "Obscenity",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798871437948.4546,
+    "word": "Alter ego",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
     "id": 1798871221565.1865,
     "word": "Embittered",
     "rating": 0,
