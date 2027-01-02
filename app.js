@@ -126,6 +126,94 @@ function moveExistingToLearn(id) {
   setTimeout(function() { highlightedWordId = null; }, 2000);
 }
 
+// Shared batch import processor for both "Add from File" and "Add Multiple Words" popup
+async function processBulkWordText(rawText, sourceLabel, progressCallback) {
+  const rawTokens = rawText.split(/[\r\n,]+/);
+  const existingKeys = new Set(words.map(w => w.word.toLowerCase()));
+  const seenInBatch = new Set();
+  const candidates = [];
+  let duplicateCount = 0;
+
+  for (const token of rawTokens) {
+    const formatted = formatWord(token);
+    if (!formatted) continue;
+    const key = formatted.toLowerCase();
+
+    if (existingKeys.has(key) || seenInBatch.has(key)) {
+      duplicateCount++;
+      continue;
+    }
+    seenInBatch.add(key);
+    candidates.push(formatted);
+  }
+
+  if (candidates.length === 0) {
+    const msg = duplicateCount > 0
+      ? 'ℹ️ All <strong>' + duplicateCount + '</strong> valid words from <strong>' + sourceLabel + '</strong> are already in your list.'
+      : '⚠️ No valid words found. Make sure words are separated by commas or new lines.';
+    showNotice(msg, duplicateCount > 0);
+    return;
+  }
+
+  const validNewWords = [];
+  const invalidWords = [];
+  const BATCH_SIZE = 5;
+
+  for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+    const batch = candidates.slice(i, i + BATCH_SIZE);
+    if (progressCallback) {
+      progressCallback('Checking ' + Math.min(i + BATCH_SIZE, candidates.length) + '/' + candidates.length + '...');
+    }
+
+    const results = await Promise.all(
+      batch.map(async function(w) {
+        const details = await fetchWordDetailsLive(w);
+        return { word: w, valid: details.meanings.length > 0 };
+      })
+    );
+
+    for (const r of results) {
+      if (r.valid) validNewWords.push(r.word);
+      else invalidWords.push(r.word);
+    }
+  }
+
+  if (validNewWords.length > 0) {
+    const now = Date.now();
+    const entriesToAdd = validNewWords.map(function(w, idx) {
+      return {
+        id: now + idx + Math.random(),
+        word: w,
+        rating: 0,
+        done: false
+      };
+    });
+
+    document.getElementById('wordInput').value = '';
+    document.getElementById('clearInputBtn').style.display = 'none';
+    words = [...entriesToAdd, ...words];
+    highlightedWordId = entriesToAdd[0].id;
+    switchTab('learning');
+    queueGitHubSync(false);
+    setTimeout(function() { highlightedWordId = null; }, 2000);
+  }
+
+  const parts = [];
+  if (validNewWords.length > 0) {
+    parts.push('✅ Added <strong>' + validNewWords.length + '</strong> word' + (validNewWords.length === 1 ? '' : 's') + ' from <strong>' + sourceLabel + '</strong>');
+  }
+  if (duplicateCount > 0) {
+    parts.push('skipped <strong>' + duplicateCount + '</strong> duplicate' + (duplicateCount === 1 ? '' : 's'));
+  }
+  if (invalidWords.length > 0) {
+    const sample = invalidWords.slice(0, 4).join(', ') + (invalidWords.length > 4 ? '...' : '');
+    parts.push('ignored <strong>' + invalidWords.length + '</strong> unrecognized (' + sample + ')');
+  }
+
+  showNotice('<span>' + parts.join(' • ') + '</span>', validNewWords.length > 0);
+}
+
+// File Import Handlers
 function triggerFileUpload() {
   isFilePickerOpen = true;
   if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
@@ -147,104 +235,86 @@ async function handleFileUpload(event) {
 
   const fileBtn = document.getElementById('fileBtn');
   const addBtn = document.getElementById('addBtn');
+  const bulkBtn = document.getElementById('bulkBtn');
   fileBtn.disabled = true;
   addBtn.disabled = true;
+  bulkBtn.disabled = true;
   fileBtn.textContent = 'Reading...';
   hideNotice();
 
   try {
     const content = await file.text();
-    const rawTokens = content.split(/[\r\n,]+/);
-
-    const existingKeys = new Set(words.map(w => w.word.toLowerCase()));
-    const seenInFile = new Set();
-    const candidates = [];
-    let duplicateCount = 0;
-
-    for (const token of rawTokens) {
-      const formatted = formatWord(token);
-      if (!formatted) continue;
-      const key = formatted.toLowerCase();
-
-      if (existingKeys.has(key) || seenInFile.has(key)) {
-        duplicateCount++;
-        continue;
-      }
-      seenInFile.add(key);
-      candidates.push(formatted);
-    }
-
-    if (candidates.length === 0) {
-      const msg = duplicateCount > 0
-        ? 'ℹ️ All <strong>' + duplicateCount + '</strong> valid words in <strong>' + file.name + '</strong> are already in your list.'
-        : '⚠️ No valid words found in <strong>' + file.name + '</strong>. Make sure words are separated by commas or new lines.';
-      showNotice(msg, duplicateCount > 0);
-      return;
-    }
-
-    const validNewWords = [];
-    const invalidWords = [];
-    const BATCH_SIZE = 5;
-
-    for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
-      const batch = candidates.slice(i, i + BATCH_SIZE);
-      fileBtn.textContent = 'Checking ' + Math.min(i + BATCH_SIZE, candidates.length) + '/' + candidates.length + '...';
-
-      const results = await Promise.all(
-        batch.map(async function(w) {
-          const details = await fetchWordDetailsLive(w);
-          return { word: w, valid: details.meanings.length > 0 };
-        })
-      );
-
-      for (const r of results) {
-        if (r.valid) validNewWords.push(r.word);
-        else invalidWords.push(r.word);
-      }
-    }
-
-    if (validNewWords.length > 0) {
-      const now = Date.now();
-      const entriesToAdd = validNewWords.map(function(w, idx) {
-        return {
-          id: now + idx + Math.random(),
-          word: w,
-          rating: 0,
-          done: false
-        };
-      });
-
-      document.getElementById('wordInput').value = '';
-      document.getElementById('clearInputBtn').style.display = 'none';
-      words = [...entriesToAdd, ...words];
-      highlightedWordId = entriesToAdd[0].id;
-      switchTab('learning');
-      queueGitHubSync(false);
-      setTimeout(function() { highlightedWordId = null; }, 2000);
-    }
-
-    const parts = [];
-    if (validNewWords.length > 0) {
-      parts.push('✅ Added <strong>' + validNewWords.length + '</strong> word' + (validNewWords.length === 1 ? '' : 's') + ' from <strong>' + file.name + '</strong>');
-    }
-    if (duplicateCount > 0) {
-      parts.push('skipped <strong>' + duplicateCount + '</strong> duplicate' + (duplicateCount === 1 ? '' : 's'));
-    }
-    if (invalidWords.length > 0) {
-      const sample = invalidWords.slice(0, 4).join(', ') + (invalidWords.length > 4 ? '...' : '');
-      parts.push('ignored <strong>' + invalidWords.length + '</strong> unrecognized (' + sample + ')');
-    }
-
-    showNotice('<span>' + parts.join(' • ') + '</span>', validNewWords.length > 0);
+    await processBulkWordText(content, file.name, function(status) {
+      fileBtn.textContent = status;
+    });
   } catch (err) {
     scheduleError('Failed to read or import file', false, false);
   } finally {
     fileBtn.disabled = false;
     addBtn.disabled = false;
+    bulkBtn.disabled = false;
     fileBtn.textContent = '📄 Add from File';
   }
 }
 
+// Bulk Popup Modal Handlers
+function openBulkModal() {
+  document.getElementById('bulkStatus').textContent = '';
+  document.getElementById('bulkModal').classList.add('open');
+  setTimeout(function() {
+    document.getElementById('bulkTextarea').focus();
+  }, 50);
+}
+
+function closeBulkModal() {
+  document.getElementById('bulkModal').classList.remove('open');
+}
+
+function clearBulkTextarea() {
+  const box = document.getElementById('bulkTextarea');
+  box.value = '';
+  document.getElementById('bulkStatus').textContent = '';
+  box.focus();
+}
+
+async function submitBulkWords() {
+  const box = document.getElementById('bulkTextarea');
+  const rawText = box.value.trim();
+  const statusEl = document.getElementById('bulkStatus');
+
+  if (!rawText) {
+    statusEl.textContent = 'Please type or paste at least one word.';
+    box.focus();
+    return;
+  }
+
+  const addBtn = document.getElementById('bulkAddBtn');
+  const clearBtn = document.getElementById('bulkClearBtn');
+  const closeBtn = document.getElementById('bulkCloseBtn');
+
+  addBtn.disabled = true;
+  clearBtn.disabled = true;
+  closeBtn.disabled = true;
+  addBtn.textContent = 'Checking...';
+  statusEl.textContent = '';
+
+  try {
+    await processBulkWordText(rawText, 'text input', function(status) {
+      addBtn.textContent = status;
+    });
+    box.value = '';
+    closeBulkModal();
+  } catch (err) {
+    statusEl.textContent = 'Lookup failed. Please check your internet connection.';
+  } finally {
+    addBtn.disabled = false;
+    clearBtn.disabled = false;
+    closeBtn.disabled = false;
+    addBtn.textContent = '+ Add';
+  }
+}
+
+// Single Word Add Handler
 async function addWord(overrideWord = null) {
   const input = document.getElementById('wordInput');
   const clearBtn = document.getElementById('clearInputBtn');
@@ -351,7 +421,10 @@ function closeModal() {
 }
 
 document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Escape') {
+    closeModal();
+    closeBulkModal();
+  }
 });
 
 function setRating(id, ratingValue) {
