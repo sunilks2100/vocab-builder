@@ -30,7 +30,7 @@ function getRowsPerPage() {
 
 function normalizeStoredNoteHtml(raw) {
   if (!raw) return '';
-  const hasHtmlTags = /<(b|strong|i|em|u|mark|p|div|br|ul|ol|li|span)\b[^>]*>/i.test(raw);
+  const hasHtmlTags = /<(b|strong|i|em|u|mark|p|div|br|ul|ol|li|span|table|thead|tbody|tr|th|td)\b[^>]*>/i.test(raw);
   if (hasHtmlTags) return raw;
 
   const escaped = raw
@@ -52,7 +52,10 @@ function sanitizeRichHtml(dirtyHtml) {
   const temp = document.createElement('div');
   temp.innerHTML = dirtyHtml;
 
-  const allowedTags = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'MARK', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI', 'SPAN']);
+  const allowedTags = new Set([
+    'B', 'STRONG', 'I', 'EM', 'U', 'MARK', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI', 'SPAN',
+    'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD'
+  ]);
 
   function cleanNode(node) {
     const children = Array.from(node.childNodes);
@@ -151,13 +154,11 @@ function applyRichHighlight() {
   sel.removeAllRanges();
 }
 
-// Active scroll box for the current note tab (ViewBox or EditBox)
 function getActiveNoteBox(noteType) {
   const suffix = editingNoteType === noteType ? 'EditBox' : 'ViewBox';
   return document.getElementById(noteType + suffix);
 }
 
-// Step size leaves ~3 lines (70px) of previous/next text visible for reading/editing context
 function getNoteScrollStep(box) {
   const overlapPx = 70;
   return Math.max(100, box.clientHeight - overlapPx);
