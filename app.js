@@ -14,6 +14,7 @@ let errorDelayTimer = null;
 let isPushing = false;
 let hasPendingPush = false;
 let hasUnsyncedChanges = false;
+let isFilePickerOpen = false;
 
 let currentPage = 0;
 
@@ -88,9 +89,11 @@ function getGitHubApiUrl() {
 }
 
 function scheduleError(text, openPanel = false, immediate = false) {
+  if (isFilePickerOpen) return;
   if (errorDelayTimer) clearTimeout(errorDelayTimer);
 
   const displayFn = function() {
+    if (isFilePickerOpen) return;
     const el = document.getElementById('syncStatus');
     el.textContent = text;
     el.className = 'status-badge status-error';
@@ -131,8 +134,17 @@ async function saveSettings() {
   }
 }
 
+async function fetchWithMobileRetry(url, options = {}) {
+  try {
+    return await fetch(url, options);
+  } catch (err) {
+    await new Promise(function(resolve) { setTimeout(resolve, 1500); });
+    return await fetch(url, options);
+  }
+}
+
 async function pullFromGitHub(pushLocalAfter = false) {
-  if (!ghConfig.owner || !ghConfig.repo) return;
+  if (!ghConfig.owner || !ghConfig.repo || isFilePickerOpen) return;
 
   const headers = { 'Accept': 'application/vnd.github.v3+json' };
   if (ghConfig.token) {
@@ -140,7 +152,7 @@ async function pullFromGitHub(pushLocalAfter = false) {
   }
 
   try {
-    const res = await fetch(getGitHubApiUrl(), { headers, cache: 'no-store' });
+    const res = await fetchWithMobileRetry(getGitHubApiUrl(), { headers, cache: 'no-store' });
 
     if (res.status === 404) {
       if (ghConfig.token && words.length > 0) {
@@ -175,6 +187,7 @@ async function pullFromGitHub(pushLocalAfter = false) {
     hasUnsyncedChanges = false;
     clearError();
   } catch (err) {
+    if (isFilePickerOpen) return;
     console.error('Pull Error:', err);
     scheduleError('Sync Error (' + err.message + ')', true, false);
   }
@@ -185,6 +198,8 @@ function queueGitHubSync(immediate = false) {
   hasUnsyncedChanges = true;
   localStorage.setItem('vocabWords', JSON.stringify(words));
   renderTable();
+
+  if (isFilePickerOpen) return;
 
   if (!ghConfig.token) {
     scheduleError('Token required to save to GitHub', true, true);
@@ -198,6 +213,10 @@ function queueGitHubSync(immediate = false) {
 }
 
 async function executeQueuedPush() {
+  if (isFilePickerOpen) {
+    hasPendingPush = true;
+    return;
+  }
   if (isPushing) {
     hasPendingPush = true;
     return;
@@ -216,7 +235,7 @@ async function executeQueuedPush() {
   if (fileSha) body.sha = fileSha;
 
   try {
-    const res = await fetch(getGitHubApiUrl(), {
+    const res = await fetchWithMobileRetry(getGitHubApiUrl(), {
       method: 'PUT',
       headers: {
         'Authorization': 'Bearer ' + ghConfig.token,
@@ -227,7 +246,7 @@ async function executeQueuedPush() {
     });
 
     if (res.status === 409) {
-      const latestRes = await fetch(getGitHubApiUrl(), {
+      const latestRes = await fetchWithMobileRetry(getGitHubApiUrl(), {
         headers: {
           'Authorization': 'Bearer ' + ghConfig.token,
           'Accept': 'application/vnd.github.v3+json'
@@ -250,18 +269,30 @@ async function executeQueuedPush() {
       clearError();
     }
   } catch (err) {
+    if (isFilePickerOpen) return;
     console.error('Push Error:', err);
     scheduleError('Sync Error (' + err.message + ')', true, false);
   } finally {
     isPushing = false;
-    if (hasPendingPush) {
+    if (hasPendingPush && !isFilePickerOpen) {
       executeQueuedPush();
     }
   }
 }
 
+window.addEventListener('focus', function() {
+  if (isFilePickerOpen) {
+    setTimeout(function() {
+      isFilePickerOpen = false;
+      if (hasUnsyncedChanges && ghConfig.token) {
+        executeQueuedPush();
+      }
+    }, 600);
+  }
+});
+
 window.addEventListener('online', function() {
-  if (hasUnsyncedChanges && ghConfig.token) {
+  if (hasUnsyncedChanges && ghConfig.token && !isFilePickerOpen) {
     executeQueuedPush();
   }
 });
@@ -388,7 +419,7 @@ function moveExistingToLearn(id) {
 
 async function fetchSpellingSuggestions(wrongWord) {
   try {
-    const res = await fetch('https://datamuse.com' + encodeURIComponent(wrongWord) + '&max=6');
+    const res = await fetchWithMobileRetry('https://datamuse.com' + encodeURIComponent(wrongWord) + '&max=6');
     if (!res.ok) return [];
     const list = await res.json();
     const existingKeys = new Set(words.map(w => w.word.toLowerCase()));
@@ -414,7 +445,7 @@ async function fetchWordDetailsLive(word) {
   };
 
   try {
-    const res = await fetch('https://dictionaryapi.dev' + encodeURIComponent(key));
+    const res = await fetchWithMobileRetry('https://dictionaryapi.dev' + encodeURIComponent(key));
     if (res.ok) {
       const entries = await res.json();
       for (const entry of entries) {
@@ -452,7 +483,7 @@ async function fetchWordDetailsLive(word) {
 
   if (result.meanings.length === 0) {
     try {
-      const dmRes = await fetch('https://datamuse.com' + encodeURIComponent(key) + '&md=d&max=1');
+      const dmRes = await fetchWithMobileRetry('https://datamuse.com' + encodeURIComponent(key) + '&md=d&max=1');
       if (dmRes.ok) {
         const dmData = await dmRes.json();
         if (dmData[0] && dmData[0].defs) {
@@ -468,7 +499,7 @@ async function fetchWordDetailsLive(word) {
   if (result.examples.length < 2) {
     try {
       const tatUrl = 'https://tatoeba.org' + encodeURIComponent(key) + '&sort=relevance';
-      const tatRes = await fetch(tatUrl);
+      const tatRes = await fetchWithMobileRetry(tatUrl);
       if (tatRes.ok) {
         const tatData = await tatRes.json();
         if (tatData.results) {
@@ -488,14 +519,24 @@ async function fetchWordDetailsLive(word) {
 }
 
 function triggerFileUpload() {
+  isFilePickerOpen = true;
+  if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+  if (errorDelayTimer) clearTimeout(errorDelayTimer);
   const fileInput = document.getElementById('wordFileInput');
   fileInput.value = '';
   fileInput.click();
 }
 
 async function handleFileUpload(event) {
+  isFilePickerOpen = false;
   const file = event.target.files && event.target.files[0];
-  if (!file) return;
+  if (!file) {
+    if (hasUnsyncedChanges && ghConfig.token) executeQueuedPush();
+    return;
+  }
+
+  // Give mobile network 400ms to wake back up after file dialog closes
+  await new Promise(function(resolve) { setTimeout(resolve, 400); });
 
   const fileBtn = document.getElementById('fileBtn');
   const addBtn = document.getElementById('addBtn');
