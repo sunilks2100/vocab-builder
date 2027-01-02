@@ -1,12 +1,23 @@
 let fileSha = null;
-let suffixFileSha = null;
-let usageFileSha = null;
+const noteShas = {
+  suffixes: null,
+  usage: null,
+  sounds: null,
+  roots: null
+};
+const noteConfigs = {
+  suffixes: { file: 'suffixes.txt', storage: 'vocabSuffixes', label: 'suffixes notes' },
+  usage: { file: 'correct_usage.txt', storage: 'vocabCorrectUsage', label: 'correct usage notes' },
+  sounds: { file: 'sounds_rules.txt', storage: 'vocabSoundsRules', label: 'sounds rules notes' },
+  roots: { file: 'roots.txt', storage: 'vocabRoots', label: 'roots notes' }
+};
+
 let syncDebounceTimer = null;
 let errorDelayTimer = null;
 let isPushing = false;
 let hasPendingPush = false;
 let hasUnsyncedChanges = false;
-let pendingNoteSync = null;
+let pendingNoteSyncs = {};
 let isFilePickerOpen = false;
 
 function detectRepoFromUrl() {
@@ -107,6 +118,13 @@ function clearError() {
   document.getElementById('settingsPanel').classList.remove('open');
 }
 
+async function pullAllNotesFromGitHub() {
+  const types = Object.keys(noteConfigs);
+  for (let i = 0; i < types.length; i++) {
+    await pullNoteFromGitHub(types[i]);
+  }
+}
+
 async function saveSettings() {
   ghConfig.owner = document.getElementById('ghOwner').value.trim();
   ghConfig.repo = document.getElementById('ghRepo').value.trim();
@@ -118,7 +136,6 @@ async function saveSettings() {
   if (typeof renderTable === 'function') renderTable();
 
   if (hasAdminToken()) {
-    // Push any changes made before the token was entered
     if (hasUnsyncedChanges) {
       await executeQueuedPush();
     } else if (words.length > 0 && !fileSha) {
@@ -127,17 +144,18 @@ async function saveSettings() {
       await pullFromGitHub(false);
     }
 
-    if (pendingNoteSync) {
-      const noteToPush = pendingNoteSync;
-      pendingNoteSync = null;
-      await pushNoteToGitHub(noteToPush.noteType, noteToPush.text);
+    const pendingKeys = Object.keys(pendingNoteSyncs);
+    for (let i = 0; i < pendingKeys.length; i++) {
+      const nType = pendingKeys[i];
+      const textVal = pendingNoteSyncs[nType];
+      delete pendingNoteSyncs[nType];
+      await pushNoteToGitHub(nType, textVal);
     }
   } else {
     await pullFromGitHub(false);
   }
 
-  await pullNoteFromGitHub('suffixes');
-  await pullNoteFromGitHub('usage');
+  await pullAllNotesFromGitHub();
 }
 
 async function pullFromGitHub(pushLocalAfter) {
@@ -191,11 +209,8 @@ async function pullFromGitHub(pushLocalAfter) {
 }
 
 async function pullNoteFromGitHub(noteType) {
-  if (!ghConfig.owner || !ghConfig.repo || isFilePickerOpen) return;
-
-  const isUsage = noteType === 'usage';
-  const filename = isUsage ? 'correct_usage.txt' : 'suffixes.txt';
-  const storageKey = isUsage ? 'vocabCorrectUsage' : 'vocabSuffixes';
+  const cfg = noteConfigs[noteType];
+  if (!cfg || !ghConfig.owner || !ghConfig.repo || isFilePickerOpen) return;
 
   const headers = { 'Accept': 'application/vnd.github.v3+json' };
   if (hasAdminToken()) {
@@ -203,22 +218,16 @@ async function pullNoteFromGitHub(noteType) {
   }
 
   try {
-    const res = await fetchWithMobileRetry(getGitHubApiUrl(filename), { headers: headers, cache: 'no-store' });
+    const res = await fetchWithMobileRetry(getGitHubApiUrl(cfg.file), { headers: headers, cache: 'no-store' });
     if (res.status === 404 || !res.ok) return;
 
     const data = await res.json();
-    if (isUsage) {
-      usageFileSha = data.sha;
-    } else {
-      suffixFileSha = data.sha;
-    }
+    noteShas[noteType] = data.sha;
     const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
-    if (isUsage) {
-      usageText = decoded;
-    } else {
-      suffixText = decoded;
+    if (typeof noteTexts !== 'undefined') {
+      noteTexts[noteType] = decoded;
     }
-    localStorage.setItem(storageKey, decoded);
+    localStorage.setItem(cfg.storage, decoded);
     if (typeof renderNotePage === 'function' && currentTab === noteType) {
       renderNotePage(noteType);
     }
@@ -228,33 +237,28 @@ async function pullNoteFromGitHub(noteType) {
 }
 
 async function pushNoteToGitHub(noteType, textToSave) {
-  if (!isWriteModeEnabled()) return;
+  const cfg = noteConfigs[noteType];
+  if (!cfg || !isWriteModeEnabled()) return;
 
-  const isUsage = noteType === 'usage';
-  const filename = isUsage ? 'correct_usage.txt' : 'suffixes.txt';
-  const storageKey = isUsage ? 'vocabCorrectUsage' : 'vocabSuffixes';
-  const label = isUsage ? 'correct usage notes' : 'suffixes notes';
-
-  localStorage.setItem(storageKey, textToSave);
+  localStorage.setItem(cfg.storage, textToSave);
   if (!ghConfig.owner || !ghConfig.repo) return;
 
-  // Ask for token only when saving a change if token is missing
   if (!hasAdminToken()) {
-    pendingNoteSync = { noteType: noteType, text: textToSave };
+    pendingNoteSyncs[noteType] = textToSave;
     promptForTokenToSave();
     return;
   }
 
   const base64Content = btoa(unescape(encodeURIComponent(textToSave)));
-  const currentSha = isUsage ? usageFileSha : suffixFileSha;
+  const currentSha = noteShas[noteType];
   const body = {
-    message: 'Update ' + label + ' (' + new Date().toLocaleTimeString() + ')',
+    message: 'Update ' + cfg.label + ' (' + new Date().toLocaleTimeString() + ')',
     content: base64Content
   };
   if (currentSha) body.sha = currentSha;
 
   try {
-    const res = await fetchWithMobileRetry(getGitHubApiUrl(filename), {
+    const res = await fetchWithMobileRetry(getGitHubApiUrl(cfg.file), {
       method: 'PUT',
       headers: {
         'Authorization': 'Bearer ' + ghConfig.token,
@@ -272,11 +276,7 @@ async function pushNoteToGitHub(noteType, textToSave) {
       throw new Error('HTTP ' + res.status);
     }
     const data = await res.json();
-    if (isUsage) {
-      usageFileSha = data.content.sha;
-    } else {
-      suffixFileSha = data.content.sha;
-    }
+    noteShas[noteType] = data.content.sha;
     clearError();
   } catch (err) {
     scheduleError('Note Sync Error (' + err.message + ')', true, false);
@@ -293,7 +293,6 @@ function queueGitHubSync(immediate) {
 
   if (isFilePickerOpen) return;
 
-  // Ask for token only when user makes a change and no token is saved yet
   if (!hasAdminToken()) {
     promptForTokenToSave();
     return;
