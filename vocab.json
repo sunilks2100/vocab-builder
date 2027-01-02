@@ -1,5 +1,362 @@
 [
   {
+    "id": 1798895961880.5264,
+    "word": "Vice versa",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961881.717,
+    "word": "Wondered",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961882.831,
+    "word": "Stroll",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961883.347,
+    "word": "Vermouth",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961884.0032,
+    "word": "Martini",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961885.44,
+    "word": "Frontier",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961886.3418,
+    "word": "Cinch",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961887.3486,
+    "word": "Creditably",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961888.3252,
+    "word": "Incredulous",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961889.385,
+    "word": "Imply",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961890.2915,
+    "word": "Criteria",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961891.505,
+    "word": "Urinalysis",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961892.2056,
+    "word": "Maladies",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961893.2354,
+    "word": "Whooping",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961894.9038,
+    "word": "Inoculation",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961895.2085,
+    "word": "Riddle",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961896.167,
+    "word": "Gamut",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961897.5715,
+    "word": "Acne",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961898.208,
+    "word": "Eczemas",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961899.6326,
+    "word": "Impetigo",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961900.5388,
+    "word": "Psoriasis",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961901.722,
+    "word": "Myopia",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961902.1106,
+    "word": "Astigmatism",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961903.132,
+    "word": "Cataracts",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961904.2327,
+    "word": "Glaucoma",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961905.772,
+    "word": "Clubfoot",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961906.5981,
+    "word": "Curvature",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961907.7214,
+    "word": "Pitter-patter",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961908.2812,
+    "word": "Internist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961909.625,
+    "word": "Gynecologist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961910.664,
+    "word": "Obstetrician",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961911.1113,
+    "word": "Pediatrician",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961912.06,
+    "word": "Ophthalmologist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961913.4705,
+    "word": "Orthopedist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961914.6648,
+    "word": "Neurologist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961915.2095,
+    "word": "Psychiatrist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961916.9785,
+    "word": "Dermatologist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961917.445,
+    "word": "Intern",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961918.4338,
+    "word": "Apprenticeship",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961919.129,
+    "word": "Obstetric",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961920.4968,
+    "word": "Obstetrics",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961921.4167,
+    "word": "Pedestal",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961922.4285,
+    "word": "Pedal",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961923.0483,
+    "word": "Pedestrian",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961924.0908,
+    "word": "Pedagogy",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961925.613,
+    "word": "Pedagogue",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961926.5916,
+    "word": "Demagogue",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961927.9307,
+    "word": "Dermatological",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961928.762,
+    "word": "Epidermis",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961929.4536,
+    "word": "Taxidermist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798895961930.5774,
+    "word": "Oculist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
     "id": 1798875690407.8877,
     "word": "Convivial",
     "rating": 0,
