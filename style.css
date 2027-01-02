@@ -88,15 +88,15 @@ h1 { font-size: 20px; font-weight: 700; margin: 0; color: #0f172a; }
   align-items: center;
   flex-shrink: 0;
 }
-.add-box { display: flex; gap: 6px; flex: 1; min-width: 260px; max-width: 560px; }
+.add-box { display: flex; gap: 6px; flex: 1; min-width: 260px; max-width: 720px; flex-wrap: wrap; }
 .input-wrap {
   position: relative;
   flex: 1;
   display: flex;
   align-items: center;
-  min-width: 0;
+  min-width: 150px;
 }
-input, select {
+input, select, textarea {
   padding: 6px 10px;
   font-size: 13px;
   border: 1px solid #cbd5e1;
@@ -105,7 +105,7 @@ input, select {
   color: #0f172a;
   font-family: inherit;
 }
-input:focus, select:focus { outline: none; border-color: #5b46f6; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: #5b46f6; }
 .input-wrap input[type="text"] {
   width: 100%;
   padding-right: 26px;
@@ -432,9 +432,10 @@ tbody tr.highlight-row {
   .tabs-row { gap: 6px; margin-bottom: 8px; }
   .tab-btn { padding: 5px 10px; font-size: 12px; }
   .controls-row { gap: 6px; margin-bottom: 8px; }
-  .add-box { min-width: 0; max-width: 100%; flex: 1; }
-  .btn-secondary { padding: 6px 8px; font-size: 12px; }
-  select { max-width: 110px; padding: 6px 6px; font-size: 12px; }
+  .add-box { min-width: 100%; max-width: 100%; flex: 1; }
+  .input-wrap { min-width: 120px; }
+  .btn-secondary { padding: 6px 8px; font-size: 11.5px; }
+  select { max-width: 115px; padding: 6px 6px; font-size: 12px; }
 
   col.col-word { width: 37%; }
   col.col-audio { width: 21%; }
@@ -458,7 +459,7 @@ tbody tr.highlight-row {
   .page-info { font-size: 10.5px; }
 }
 
-/* Popup Modal Note */
+/* Popup Modal & Bulk Input Styling */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -515,3 +516,28 @@ tbody tr.highlight-row {
   background: #f8fafc; padding: 8px 11px; border-left: 3px solid #5b46f6; border-radius: 4px;
 }
 .loading-spinner { color: #64748b; font-size: 13px; padding: 10px 0; }
+
+.bulk-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 130px;
+  padding: 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+.bulk-status {
+  font-size: 12.5px;
+  color: #b45309;
+  margin-top: 8px;
+  min-height: 18px;
+}
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+}
