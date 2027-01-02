@@ -1,12 +1,27 @@
 let words = deduplicateWords(JSON.parse(localStorage.getItem('vocabWords')) || []);
-let suffixText = localStorage.getItem('vocabSuffixes') || '';
-let usageText = localStorage.getItem('vocabCorrectUsage') || '';
+const noteTexts = {
+  suffixes: localStorage.getItem('vocabSuffixes') || '',
+  usage: localStorage.getItem('vocabCorrectUsage') || '',
+  sounds: localStorage.getItem('vocabSoundsRules') || '',
+  roots: localStorage.getItem('vocabRoots') || ''
+};
+const noteMeta = {
+  suffixes: { tabId: 'tabSuffixes', wrapperId: 'suffixesWrapper', storage: 'vocabSuffixes', label: 'suffixes notes' },
+  usage: { tabId: 'tabUsage', wrapperId: 'usageWrapper', storage: 'vocabCorrectUsage', label: 'correct usage notes' },
+  sounds: { tabId: 'tabSounds', wrapperId: 'soundsWrapper', storage: 'vocabSoundsRules', label: 'sounds rules notes' },
+  roots: { tabId: 'tabRoots', wrapperId: 'rootsWrapper', storage: 'vocabRoots', label: 'roots notes' }
+};
+
 let editingNoteType = null;
 let currentTab = 'learning';
 let highlightedWordId = null;
 const pinnedVisibleIds = new Set();
 let currentPage = 0;
 let notePage = 0;
+
+function isNoteTab(tab) {
+  return Boolean(noteMeta[tab]);
+}
 
 function getRowsPerPage() {
   const availableHeight = window.innerHeight - 225;
@@ -54,20 +69,18 @@ window.addEventListener('storage', function(e) {
     words = deduplicateWords(JSON.parse(e.newValue));
     renderTable();
   }
-  if (e.key === 'vocabSuffixes' && e.newValue !== null) {
-    suffixText = e.newValue;
-    if (editingNoteType !== 'suffixes' && currentTab === 'suffixes') renderNotePage('suffixes');
-  }
-  if (e.key === 'vocabCorrectUsage' && e.newValue !== null) {
-    usageText = e.newValue;
-    if (editingNoteType !== 'usage' && currentTab === 'usage') renderNotePage('usage');
+  const types = Object.keys(noteMeta);
+  for (let i = 0; i < types.length; i++) {
+    const t = types[i];
+    if (e.key === noteMeta[t].storage && e.newValue !== null) {
+      noteTexts[t] = e.newValue;
+      if (editingNoteType !== t && currentTab === t) renderNotePage(t);
+    }
   }
 });
 
 function scrollToContentTop() {
-  const activeId = currentTab === 'suffixes'
-    ? 'suffixViewBox'
-    : (currentTab === 'usage' ? 'usageViewBox' : 'tableWrapper');
+  const activeId = isNoteTab(currentTab) ? (currentTab + 'ViewBox') : 'tableWrapper';
   const el = document.getElementById(activeId);
   if (el) {
     el.scrollTop = 0;
@@ -113,40 +126,44 @@ function switchTab(tab) {
   document.getElementById('tabLearning').classList.toggle('active', tab === 'learning');
   document.getElementById('tabCompleted').classList.toggle('active', tab === 'completed');
   document.getElementById('tabRemoved').classList.toggle('active', tab === 'removed');
-  document.getElementById('tabSuffixes').classList.toggle('active', tab === 'suffixes');
-  document.getElementById('tabUsage').classList.toggle('active', tab === 'usage');
+
+  const noteKeys = Object.keys(noteMeta);
+  for (let i = 0; i < noteKeys.length; i++) {
+    const key = noteKeys[i];
+    const meta = noteMeta[key];
+    document.getElementById(meta.tabId).classList.toggle('active', tab === key);
+    document.getElementById(meta.wrapperId).style.display = tab === key ? 'flex' : 'none';
+  }
 
   const isTableTab = tab === 'learning' || tab === 'completed';
   document.getElementById('controlsRow').style.display = isTableTab ? 'flex' : 'none';
   document.getElementById('tableWrapper').style.display = isTableTab ? 'block' : 'none';
   document.getElementById('removedWrapper').style.display = tab === 'removed' ? 'block' : 'none';
-  document.getElementById('suffixesWrapper').style.display = tab === 'suffixes' ? 'flex' : 'none';
-  document.getElementById('usageWrapper').style.display = tab === 'usage' ? 'flex' : 'none';
 
   renderTable();
 }
 
 function getNoteElements(noteType) {
-  const prefix = noteType === 'usage' ? 'usage' : 'suffix';
   return {
-    viewBox: document.getElementById(prefix + 'ViewBox'),
-    editBox: document.getElementById(prefix + 'EditBox'),
-    editBtn: document.getElementById(prefix + 'EditBtn'),
-    saveBtn: document.getElementById(prefix + 'SaveBtn'),
-    cancelBtn: document.getElementById(prefix + 'CancelBtn')
+    viewBox: document.getElementById(noteType + 'ViewBox'),
+    editBox: document.getElementById(noteType + 'EditBox'),
+    editBtn: document.getElementById(noteType + 'EditBtn'),
+    saveBtn: document.getElementById(noteType + 'SaveBtn'),
+    cancelBtn: document.getElementById(noteType + 'CancelBtn')
   };
 }
 
 function renderNotePage(noteType) {
   const els = getNoteElements(noteType);
-  if (!els.viewBox) return;
+  const meta = noteMeta[noteType];
+  if (!els.viewBox || !meta) return;
 
   const isOwner = isWriteModeEnabled();
   const isEditing = isOwner && editingNoteType === noteType;
-  const fullText = noteType === 'usage' ? usageText : suffixText;
-  const placeholder = noteType === 'usage'
-    ? (isOwner ? 'No correct usage notes added yet. Click "Edit" to write your notes.' : 'No correct usage notes available yet.')
-    : (isOwner ? 'No suffixes notes added yet. Click "Edit" to write your notes.' : 'No suffixes notes available yet.');
+  const fullText = noteTexts[noteType] || '';
+  const placeholder = isOwner
+    ? 'No ' + meta.label + ' added yet. Click "Edit" to write your notes.'
+    : 'No ' + meta.label + ' available yet.';
 
   if (isEditing) {
     els.viewBox.style.display = 'none';
@@ -183,7 +200,7 @@ function enableNoteEdit(noteType) {
   if (!isWriteModeEnabled()) return;
   editingNoteType = noteType;
   const els = getNoteElements(noteType);
-  els.editBox.value = noteType === 'usage' ? usageText : suffixText;
+  els.editBox.value = noteTexts[noteType] || '';
   renderNotePage(noteType);
   els.editBox.focus();
 }
@@ -197,11 +214,7 @@ async function saveNoteText(noteType) {
   if (!isWriteModeEnabled()) return;
   const els = getNoteElements(noteType);
   const updated = els.editBox.value;
-  if (noteType === 'usage') {
-    usageText = updated;
-  } else {
-    suffixText = updated;
-  }
+  noteTexts[noteType] = updated;
   editingNoteType = null;
   notePage = 0;
   renderNotePage(noteType);
@@ -212,7 +225,7 @@ async function saveNoteText(noteType) {
 }
 
 function nextPage() {
-  if (currentTab === 'suffixes' || currentTab === 'usage') {
+  if (isNoteTab(currentTab)) {
     notePage += 1;
     renderNotePage(currentTab);
   } else {
@@ -223,7 +236,7 @@ function nextPage() {
 }
 
 function prevPage() {
-  if (currentTab === 'suffixes' || currentTab === 'usage') {
+  if (isNoteTab(currentTab)) {
     notePage = Math.max(0, notePage - 1);
     renderNotePage(currentTab);
   } else {
@@ -744,7 +757,7 @@ function renderTable() {
   document.getElementById('statsText').textContent =
     'Total: ' + (toLearn.length + completed.length) + ' | Learning: ' + toLearn.length + ' | Completed: ' + completed.length;
 
-  if (currentTab === 'suffixes' || currentTab === 'usage') {
+  if (isNoteTab(currentTab)) {
     renderNotePage(currentTab);
     return;
   }
@@ -851,5 +864,4 @@ window.addEventListener('resize', function() { renderTable(); });
 
 renderTable();
 pullFromGitHub();
-pullNoteFromGitHub('suffixes');
-pullNoteFromGitHub('usage');
+pullAllNotesFromGitHub();
