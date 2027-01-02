@@ -21,6 +21,11 @@ function detectRepoFromUrl() {
   return { owner: '', repo: '' };
 }
 
+function isAdminUrlRequested() {
+  const params = new URLSearchParams(window.location.search);
+  return params.has('admin') || window.location.hash === '#admin';
+}
+
 const detected = detectRepoFromUrl();
 const savedConfig = JSON.parse(localStorage.getItem('ghVocabConfig')) || {};
 const ghConfig = {
@@ -29,9 +34,29 @@ const ghConfig = {
   token: savedConfig.token || ''
 };
 
+function hasAdminToken() {
+  return Boolean(ghConfig.token && ghConfig.token.trim().length > 0);
+}
+
+function applyAccessModeUI() {
+  const isOwner = hasAdminToken();
+  document.body.classList.toggle('guest-mode', !isOwner);
+
+  const input = document.getElementById('wordInput');
+  if (input) {
+    input.placeholder = isOwner ? 'Search or add word...' : 'Search word...';
+  }
+
+  // Open settings panel ONLY when ?admin is in the URL and no token is saved yet
+  if (!isOwner && isAdminUrlRequested()) {
+    document.getElementById('settingsPanel').classList.add('open');
+  }
+}
+
 document.getElementById('ghOwner').value = ghConfig.owner;
 document.getElementById('ghRepo').value = ghConfig.repo;
 document.getElementById('ghToken').value = ghConfig.token;
+applyAccessModeUI();
 
 function getGitHubApiUrl(filename) {
   const host = ['api', 'github', 'com'].join('.');
@@ -40,11 +65,11 @@ function getGitHubApiUrl(filename) {
 }
 
 function scheduleError(text, openPanel, immediate) {
-  if (isFilePickerOpen) return;
+  if (isFilePickerOpen || !hasAdminToken()) return;
   if (errorDelayTimer) clearTimeout(errorDelayTimer);
 
   const displayFn = function() {
-    if (isFilePickerOpen) return;
+    if (isFilePickerOpen || !hasAdminToken()) return;
     const el = document.getElementById('syncStatus');
     el.textContent = text;
     el.className = 'status-badge status-error';
@@ -77,8 +102,11 @@ async function saveSettings() {
   ghConfig.token = document.getElementById('ghToken').value.trim();
   localStorage.setItem('ghVocabConfig', JSON.stringify(ghConfig));
   clearError();
+  applyAccessModeUI();
 
-  if (words.length > 0 && !fileSha) {
+  if (typeof renderTable === 'function') renderTable();
+
+  if (hasAdminToken() && words.length > 0 && !fileSha) {
     await pullFromGitHub(true);
   } else {
     await pullFromGitHub(false);
@@ -91,7 +119,7 @@ async function pullFromGitHub(pushLocalAfter) {
   if (!ghConfig.owner || !ghConfig.repo || isFilePickerOpen) return;
 
   const headers = { 'Accept': 'application/vnd.github.v3+json' };
-  if (ghConfig.token) {
+  if (hasAdminToken()) {
     headers['Authorization'] = 'Bearer ' + ghConfig.token;
   }
 
@@ -99,7 +127,7 @@ async function pullFromGitHub(pushLocalAfter) {
     const res = await fetchWithMobileRetry(getGitHubApiUrl('vocab.json'), { headers: headers, cache: 'no-store' });
 
     if (res.status === 404) {
-      if (ghConfig.token && words.length > 0) {
+      if (hasAdminToken() && words.length > 0) {
         queueGitHubSync(true);
       }
       return;
@@ -115,7 +143,7 @@ async function pullFromGitHub(pushLocalAfter) {
     const remoteWords = deduplicateWords(rawRemote);
     const hadRemoteDuplicates = remoteWords.length < rawRemote.length;
 
-    if (pushLocalAfter) {
+    if (pushLocalAfter && hasAdminToken()) {
       const existingKeys = new Set(remoteWords.map(function(w) { return w.word.toLowerCase(); }));
       const newLocal = words.filter(function(w) { return !existingKeys.has(w.word.toLowerCase()); });
       words = deduplicateWords([].concat(newLocal, remoteWords));
@@ -123,15 +151,15 @@ async function pullFromGitHub(pushLocalAfter) {
     } else {
       words = remoteWords;
       localStorage.setItem('vocabWords', JSON.stringify(words));
-      renderTable();
-      if (hadRemoteDuplicates && ghConfig.token) {
+      if (typeof renderTable === 'function') renderTable();
+      if (hadRemoteDuplicates && hasAdminToken()) {
         queueGitHubSync(true);
       }
     }
     hasUnsyncedChanges = false;
     clearError();
   } catch (err) {
-    if (isFilePickerOpen) return;
+    if (isFilePickerOpen || !hasAdminToken()) return;
     console.error('Pull Error:', err);
     scheduleError('Sync Error (' + err.message + ')', true, false);
   }
@@ -145,7 +173,7 @@ async function pullNoteFromGitHub(noteType) {
   const storageKey = isUsage ? 'vocabCorrectUsage' : 'vocabSuffixes';
 
   const headers = { 'Accept': 'application/vnd.github.v3+json' };
-  if (ghConfig.token) {
+  if (hasAdminToken()) {
     headers['Authorization'] = 'Bearer ' + ghConfig.token;
   }
 
@@ -175,6 +203,8 @@ async function pullNoteFromGitHub(noteType) {
 }
 
 async function pushNoteToGitHub(noteType, textToSave) {
+  if (!hasAdminToken()) return;
+
   const isUsage = noteType === 'usage';
   const filename = isUsage ? 'correct_usage.txt' : 'suffixes.txt';
   const storageKey = isUsage ? 'vocabCorrectUsage' : 'vocabSuffixes';
@@ -182,11 +212,6 @@ async function pushNoteToGitHub(noteType, textToSave) {
 
   localStorage.setItem(storageKey, textToSave);
   if (!ghConfig.owner || !ghConfig.repo) return;
-
-  if (!ghConfig.token) {
-    scheduleError('Token required to save to GitHub', true, true);
-    return;
-  }
 
   const base64Content = btoa(unescape(encodeURIComponent(textToSave)));
   const currentSha = isUsage ? usageFileSha : suffixFileSha;
@@ -227,17 +252,14 @@ async function pushNoteToGitHub(noteType, textToSave) {
 }
 
 function queueGitHubSync(immediate) {
+  if (!hasAdminToken()) return;
+
   words = deduplicateWords(words);
   hasUnsyncedChanges = true;
   localStorage.setItem('vocabWords', JSON.stringify(words));
   renderTable();
 
   if (isFilePickerOpen) return;
-
-  if (!ghConfig.token) {
-    scheduleError('Token required to save to GitHub', true, true);
-    return;
-  }
 
   if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
   syncDebounceTimer = setTimeout(function() {
@@ -246,6 +268,7 @@ function queueGitHubSync(immediate) {
 }
 
 async function executeQueuedPush() {
+  if (!hasAdminToken()) return;
   if (isFilePickerOpen || isPushing) {
     hasPendingPush = true;
     return;
@@ -313,7 +336,7 @@ window.addEventListener('focus', function() {
   if (isFilePickerOpen) {
     setTimeout(function() {
       isFilePickerOpen = false;
-      if (hasUnsyncedChanges && ghConfig.token) {
+      if (hasUnsyncedChanges && hasAdminToken()) {
         executeQueuedPush();
       }
     }, 600);
@@ -321,13 +344,13 @@ window.addEventListener('focus', function() {
 });
 
 window.addEventListener('online', function() {
-  if (hasUnsyncedChanges && ghConfig.token && !isFilePickerOpen) {
+  if (hasUnsyncedChanges && hasAdminToken() && !isFilePickerOpen) {
     executeQueuedPush();
   }
 });
 
 window.addEventListener('beforeunload', function(e) {
-  if ((isPushing || hasUnsyncedChanges) && ghConfig.token) {
+  if ((isPushing || hasUnsyncedChanges) && hasAdminToken()) {
     e.preventDefault();
     e.returnValue = '';
   }
