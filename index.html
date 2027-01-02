@@ -38,13 +38,14 @@
 
   <div class="controls-row">
     <div class="add-box">
-      <input type="text" id="wordInput" placeholder="Add new word..." onkeypress="if(event.key==='Enter') addWord()">
+      <div class="input-wrap">
+        <input type="text" id="wordInput" placeholder="Search or add word..." oninput="onUnifiedInput()" onkeypress="if(event.key==='Enter') addWord()">
+        <button id="clearInputBtn" class="btn-clear-input" onclick="clearUnifiedInput()" title="Clear" style="display:none;">✕</button>
+      </div>
       <button class="btn-primary" onclick="addWord()" id="addBtn">+ Add</button>
       <button class="btn-secondary" onclick="triggerFileUpload()" id="fileBtn" title="Import comma or newline separated words from a text file">📄 Add from File</button>
       <input type="file" id="wordFileInput" accept=".txt,.csv,text/plain" style="display:none;" onchange="handleFileUpload(event)">
     </div>
-
-    <input type="text" id="searchInput" class="search-input" placeholder="Search word..." oninput="resetPageAndRender()">
 
     <select id="ratingFilter" onchange="resetPageAndRender()" style="display:none;"></select>
   </div>
