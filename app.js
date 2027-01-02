@@ -289,6 +289,24 @@ function scrollToTableTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function onUnifiedInput() {
+  const input = document.getElementById('wordInput');
+  const clearBtn = document.getElementById('clearInputBtn');
+  clearBtn.style.display = input.value.length > 0 ? 'inline-block' : 'none';
+  pinnedVisibleIds.clear();
+  currentPage = 0;
+  renderTable();
+}
+
+function clearUnifiedInput() {
+  const input = document.getElementById('wordInput');
+  input.value = '';
+  document.getElementById('clearInputBtn').style.display = 'none';
+  hideNotice();
+  resetPageAndRender();
+  input.focus();
+}
+
 function resetPageAndRender() {
   pinnedVisibleIds.clear();
   currentPage = 0;
@@ -333,7 +351,8 @@ function locateExistingWord(id) {
   const target = words.find(w => w.id === id);
   if (!target) return;
 
-  document.getElementById('searchInput').value = '';
+  document.getElementById('wordInput').value = '';
+  document.getElementById('clearInputBtn').style.display = 'none';
   document.getElementById('ratingFilter').value = 'all';
   pinnedVisibleIds.clear();
 
@@ -357,6 +376,8 @@ function moveExistingToLearn(id) {
   hideNotice();
   const target = words.find(w => w.id === id);
   if (!target) return;
+  document.getElementById('wordInput').value = '';
+  document.getElementById('clearInputBtn').style.display = 'none';
   target.done = false;
   words = [target, ...words.filter(w => w.id !== id)];
   highlightedWordId = id;
@@ -485,7 +506,7 @@ async function handleFileUpload(event) {
 
   try {
     const content = await file.text();
-    const rawTokens = content.split(/[,\r\n]+/);
+    const rawTokens = content.split(/[\r\n,]+/);
 
     const existingKeys = new Set(words.map(w => w.word.toLowerCase()));
     const seenInFile = new Set();
@@ -551,6 +572,8 @@ async function handleFileUpload(event) {
         };
       });
 
+      document.getElementById('wordInput').value = '';
+      document.getElementById('clearInputBtn').style.display = 'none';
       words = [...entriesToAdd, ...words];
       highlightedWordId = entriesToAdd[0].id;
       switchTab('learning');
@@ -582,6 +605,7 @@ async function handleFileUpload(event) {
 
 async function addWord(overrideWord = null) {
   const input = document.getElementById('wordInput');
+  const clearBtn = document.getElementById('clearInputBtn');
   const btn = document.getElementById('addBtn');
   const rawText = overrideWord !== null ? overrideWord : input.value;
   const formattedWord = formatWord(rawText);
@@ -589,25 +613,21 @@ async function addWord(overrideWord = null) {
 
   const existing = words.find(w => w.word.toLowerCase() === formattedWord.toLowerCase());
   if (existing) {
-    if (overrideWord === null) input.value = '';
+    locateExistingWord(existing.id);
     if (existing.done) {
       showNotice(
-        '<span>ℹ️ <strong>"' + existing.word + '"</strong> is already in your <strong>Completed Words</strong> list.</span> ' +
-        '<button class="suggestion-chip" onclick="locateExistingWord(' + existing.id + ')">View Word</button> ' +
+        '<span>ℹ️ <strong>"' + existing.word + '"</strong> is in your <strong>Completed Words</strong> list.</span> ' +
         '<button class="suggestion-chip" onclick="moveExistingToLearn(' + existing.id + ')">↩ Move Back to Learn</button>',
-        true
-      );
-    } else {
-      showNotice(
-        '<span>ℹ️ <strong>"' + existing.word + '"</strong> is already in your <strong>Words to Learn</strong> list.</span> ' +
-        '<button class="suggestion-chip" onclick="locateExistingWord(' + existing.id + ')">Locate Word</button>',
         true
       );
     }
     return;
   }
 
-  if (overrideWord === null) input.value = '';
+  if (overrideWord === null) {
+    input.value = '';
+    clearBtn.style.display = 'none';
+  }
   hideNotice();
   btn.disabled = true;
   btn.textContent = '...';
@@ -627,6 +647,7 @@ async function addWord(overrideWord = null) {
       }
       btn.disabled = false;
       btn.textContent = '+ Add';
+      renderTable();
       return;
     }
 
@@ -644,6 +665,8 @@ async function addWord(overrideWord = null) {
       done: false
     });
 
+    input.value = '';
+    clearBtn.style.display = 'none';
     highlightedWordId = newId;
     btn.disabled = false;
     btn.textContent = '+ Add';
@@ -887,7 +910,7 @@ function renderTable() {
 
   let filtered = tabWords;
 
-  const query = document.getElementById('searchInput').value.trim().toLowerCase();
+  const query = document.getElementById('wordInput').value.trim().toLowerCase();
   if (query) {
     filtered = filtered.filter(w => w.word.toLowerCase().includes(query));
   }
@@ -902,7 +925,10 @@ function renderTable() {
 
   const tbody = document.getElementById('tableBody');
   if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No words match your current filter.</td></tr>';
+    const emptyMsg = query
+      ? 'No matching word in this tab — press <strong>Enter</strong> or click <strong>+ Add</strong> to add it.'
+      : 'No words match your current filter.';
+    tbody.innerHTML = '<tr><td colspan="4" class="empty-state">' + emptyMsg + '</td></tr>';
     renderPagination(0, 0);
     return;
   }
