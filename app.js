@@ -52,6 +52,24 @@ function sanitizeRichHtml(dirtyHtml) {
   const temp = document.createElement('div');
   temp.innerHTML = dirtyHtml;
 
+  Array.from(temp.querySelectorAll('*')).reverse().forEach(function(el) {
+    if (!el.style) return;
+    const disp = el.style.display;
+    if (disp === 'table' || disp === 'inline-table') {
+      const tbl = document.createElement('table');
+      while (el.firstChild) tbl.appendChild(el.firstChild);
+      el.replaceWith(tbl);
+    } else if (disp === 'table-row') {
+      const tr = document.createElement('tr');
+      while (el.firstChild) tr.appendChild(el.firstChild);
+      el.replaceWith(tr);
+    } else if (disp === 'table-cell') {
+      const td = document.createElement('td');
+      while (el.firstChild) td.appendChild(el.firstChild);
+      el.replaceWith(td);
+    }
+  });
+
   const allowedTags = new Set([
     'B', 'STRONG', 'I', 'EM', 'U', 'MARK', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI', 'SPAN',
     'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD'
@@ -120,6 +138,29 @@ function sanitizeRichHtml(dirtyHtml) {
 
   cleanNode(temp);
   return temp.innerHTML;
+}
+
+function insertCleanHtmlAtCursor(htmlString) {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return;
+  const range = sel.getRangeAt(0);
+  range.deleteContents();
+
+  const temp = document.createElement('div');
+  temp.innerHTML = htmlString;
+  const frag = document.createDocumentFragment();
+  let lastNode = null;
+  while (temp.firstChild) {
+    lastNode = frag.appendChild(temp.firstChild);
+  }
+  range.insertNode(frag);
+
+  if (lastNode) {
+    range.setStartAfter(lastNode);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
 }
 
 function applyRichFormat(command) {
@@ -225,9 +266,25 @@ function initNoteContainers() {
 
       if (htmlData) {
         const cleanHtml = sanitizeRichHtml(htmlData);
-        document.execCommand('insertHTML', false, cleanHtml);
+        insertCleanHtmlAtCursor(cleanHtml);
       } else if (textData) {
-        document.execCommand('insertText', false, textData);
+        const lines = textData.split(/\r?\n/);
+        const hasTabs = lines.some(function(l) { return l.indexOf('\t') !== -1; });
+        if (hasTabs) {
+          let tblHtml = '<table><tbody>';
+          for (let r = 0; r < lines.length; r++) {
+            if (!lines[r].trim()) continue;
+            const cells = lines[r].split('\t');
+            const cellTag = r === 0 ? 'th' : 'td';
+            tblHtml += '<tr>' + cells.map(function(c) {
+              return '<' + cellTag + '>' + c.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</' + cellTag + '>';
+            }).join('') + '</tr>';
+          }
+          tblHtml += '</tbody></table>';
+          insertCleanHtmlAtCursor(tblHtml);
+        } else {
+          document.execCommand('insertText', false, textData);
+        }
       }
       setTimeout(function() { updateNoteScrollPagination(noteType); }, 50);
     });
