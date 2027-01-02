@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>English Vocabulary Scanner</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <div class="container">
@@ -18,7 +18,7 @@
   </div>
 
   <div id="settingsPanel" class="settings-panel">
-    <div class="settings-title">Enter GitHub Token to Save Changes</div>
+    <div class="settings-title">Enter GitHub Token to Enable Editing & Sync</div>
     <div class="settings-grid">
       <input type="text" id="ghOwner" placeholder="GitHub Username">
       <input type="text" id="ghRepo" placeholder="Repository Name">
@@ -34,7 +34,7 @@
     <button id="tabCompleted" class="tab-btn" onclick="switchTab('completed')">
       Completed Words (<span id="doneCount">0</span>)
     </button>
-    <button id="tabRemoved" class="tab-btn" onclick="switchTab('removed')">
+    <button id="tabRemoved" class="tab-btn owner-only" onclick="switchTab('removed')">
       Removed (<span id="removedCount">0</span>)
     </button>
     <button id="tabSuffixes" class="tab-btn" onclick="switchTab('suffixes')">
@@ -48,12 +48,12 @@
   <div class="controls-row" id="controlsRow">
     <div class="add-box">
       <div class="input-wrap">
-        <input type="text" id="wordInput" placeholder="Search or add word..." oninput="onUnifiedInput()" onkeypress="if(event.key==='Enter') addWord()">
+        <input type="text" id="wordInput" placeholder="Search word..." oninput="onUnifiedInput()" onkeypress="if(event.key==='Enter' && hasAdminToken()) addWord()">
         <button id="clearInputBtn" class="btn-clear-input" onclick="clearUnifiedInput()" title="Clear" style="display:none;">✕</button>
       </div>
-      <button class="btn-primary" onclick="addWord()" id="addBtn">+ Add</button>
-      <button class="btn-secondary" onclick="triggerFileUpload()" id="fileBtn" title="Words should be comma or new line separated">📄 Add from File</button>
-      <button class="btn-secondary" onclick="openBulkModal()" id="bulkBtn" title="Words should be comma or new line separated">📝 Add Multiple Words</button>
+      <button class="btn-primary owner-only" onclick="addWord()" id="addBtn">+ Add</button>
+      <button class="btn-secondary owner-only" onclick="triggerFileUpload()" id="fileBtn" title="Words should be comma or new line separated">📄 Add from File</button>
+      <button class="btn-secondary owner-only" onclick="openBulkModal()" id="bulkBtn" title="Words should be comma or new line separated">📝 Add Multiple Words</button>
       <input type="file" id="wordFileInput" accept=".txt,.csv,text/plain" style="display:none;" onchange="handleFileUpload(event)">
     </div>
 
@@ -76,21 +76,21 @@
           <th>Word</th>
           <th id="thAudio">Pronunciation</th>
           <th>Rating</th>
-          <th style="text-align:right;">Actions</th>
+          <th class="col-actions-header" style="text-align:right;">Actions</th>
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>
     </table>
   </div>
 
-  <!-- Removed Words Compact List View -->
+  <!-- Removed Words Compact List View (Owner Only) -->
   <div id="removedWrapper" class="removed-wrapper" style="display:none;"></div>
 
   <!-- Suffixes Editable Notes View -->
   <div id="suffixesWrapper" class="suffixes-wrapper" style="display:none;">
     <div class="suffixes-header">
       <h2 class="suffixes-title">Suffixes Notes</h2>
-      <div class="suffixes-actions">
+      <div class="suffixes-actions owner-only">
         <button id="suffixEditBtn" class="btn-primary" onclick="enableNoteEdit('suffixes')">✏️ Edit</button>
         <button id="suffixSaveBtn" class="btn-primary" onclick="saveNoteText('suffixes')" style="display:none;">✓ Save</button>
         <button id="suffixCancelBtn" class="btn-secondary" onclick="cancelNoteEdit('suffixes')" style="display:none;">Cancel</button>
@@ -104,7 +104,7 @@
   <div id="usageWrapper" class="suffixes-wrapper" style="display:none;">
     <div class="suffixes-header">
       <h2 class="suffixes-title">Correct Usage Notes</h2>
-      <div class="suffixes-actions">
+      <div class="suffixes-actions owner-only">
         <button id="usageEditBtn" class="btn-primary" onclick="enableNoteEdit('usage')">✏️ Edit</button>
         <button id="usageSaveBtn" class="btn-primary" onclick="saveNoteText('usage')" style="display:none;">✓ Save</button>
         <button id="usageCancelBtn" class="btn-secondary" onclick="cancelNoteEdit('usage')" style="display:none;">Cancel</button>
@@ -153,9 +153,8 @@
   </div>
 </div>
 
-<script src="api.js?v=13"></script>
-<script src="sync.js?v=13"></script>
-<script src="app.js?v=13"></script>
-
+<script src="api.js?v=14"></script>
+<script src="sync.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
