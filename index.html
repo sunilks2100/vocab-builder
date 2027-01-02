@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>English Vocabulary Scanner</title>
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div class="container">
@@ -39,6 +39,9 @@
     </button>
     <button id="tabSuffixes" class="tab-btn" onclick="switchTab('suffixes')">
       Suffixes
+    </button>
+    <button id="tabUsage" class="tab-btn" onclick="switchTab('usage')">
+      Correct Usage
     </button>
   </div>
 
@@ -88,13 +91,27 @@
     <div class="suffixes-header">
       <h2 class="suffixes-title">Suffixes Notes</h2>
       <div class="suffixes-actions">
-        <button id="suffixEditBtn" class="btn-primary" onclick="enableSuffixEdit()">✏️ Edit</button>
-        <button id="suffixSaveBtn" class="btn-primary" onclick="saveSuffixText()" style="display:none;">✓ Save</button>
-        <button id="suffixCancelBtn" class="btn-secondary" onclick="cancelSuffixEdit()" style="display:none;">Cancel</button>
+        <button id="suffixEditBtn" class="btn-primary" onclick="enableNoteEdit('suffixes')">✏️ Edit</button>
+        <button id="suffixSaveBtn" class="btn-primary" onclick="saveNoteText('suffixes')" style="display:none;">✓ Save</button>
+        <button id="suffixCancelBtn" class="btn-secondary" onclick="cancelNoteEdit('suffixes')" style="display:none;">Cancel</button>
       </div>
     </div>
     <div id="suffixViewBox" class="suffix-view-box"></div>
     <textarea id="suffixEditBox" class="suffix-edit-box" style="display:none;" placeholder="Write or paste your suffixes notes here..."></textarea>
+  </div>
+
+  <!-- Correct Usage Editable Notes View -->
+  <div id="usageWrapper" class="suffixes-wrapper" style="display:none;">
+    <div class="suffixes-header">
+      <h2 class="suffixes-title">Correct Usage Notes</h2>
+      <div class="suffixes-actions">
+        <button id="usageEditBtn" class="btn-primary" onclick="enableNoteEdit('usage')">✏️ Edit</button>
+        <button id="usageSaveBtn" class="btn-primary" onclick="saveNoteText('usage')" style="display:none;">✓ Save</button>
+        <button id="usageCancelBtn" class="btn-secondary" onclick="cancelNoteEdit('usage')" style="display:none;">Cancel</button>
+      </div>
+    </div>
+    <div id="usageViewBox" class="suffix-view-box"></div>
+    <textarea id="usageEditBox" class="suffix-edit-box" style="display:none;" placeholder="Write or paste correct usage examples and grammar notes here..."></textarea>
   </div>
 
   <div id="paginationBar" class="pagination-bar"></div>
@@ -136,9 +153,8 @@
   </div>
 </div>
 
-<script src="api.js?v=10"></script>
-<script src="sync.js?v=10"></script>
-<script src="app.js?v=10"></script>
-
+<script src="api.js?v=11"></script>
+<script src="sync.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
