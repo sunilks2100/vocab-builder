@@ -11,9 +11,11 @@ function formatWord(str) {
 }
 
 function deduplicateWords(list) {
+  if (!Array.isArray(list)) return [];
   const seen = new Set();
   const unique = [];
   for (const item of list) {
+    if (!item || !item.word) continue;
     const formatted = formatWord(item.word);
     if (!formatted) continue;
     const key = formatted.toLowerCase();
@@ -22,9 +24,9 @@ function deduplicateWords(list) {
       unique.push({
         id: item.id || (Date.now() + Math.random()),
         word: formatted,
-        rating: item.rating || 0,
-        done: !!item.done,
-        removed: !!item.removed
+        rating: Number(item.rating) || 0,
+        done: Boolean(item.done),
+        removed: Boolean(item.removed)
       });
     }
   }
@@ -38,12 +40,12 @@ function getGoogleSearchUrl(word) {
   return url.toString();
 }
 
-async function fetchWithMobileRetry(url, options = {}) {
+async function fetchWithMobileRetry(url, options) {
   try {
-    return await fetch(url, options);
+    return await fetch(url, options || {});
   } catch (err) {
     await new Promise(function(resolve) { setTimeout(resolve, 1500); });
-    return await fetch(url, options);
+    return await fetch(url, options || {});
   }
 }
 
@@ -53,10 +55,10 @@ async function fetchSpellingSuggestions(wrongWord) {
     const res = await fetchWithMobileRetry('https://' + host + '/sug?s=' + encodeURIComponent(wrongWord) + '&max=6');
     if (!res.ok) return [];
     const list = await res.json();
-    const existingKeys = new Set(words.filter(w => !w.removed).map(w => w.word.toLowerCase()));
+    const existingKeys = new Set(words.filter(function(w) { return !w.removed; }).map(function(w) { return w.word.toLowerCase(); }));
     return list
-      .map(item => formatWord(item.word))
-      .filter(w => w && w.toLowerCase() !== wrongWord.toLowerCase() && !existingKeys.has(w.toLowerCase()))
+      .map(function(item) { return formatWord(item.word); })
+      .filter(function(w) { return w && w.toLowerCase() !== wrongWord.toLowerCase() && !existingKeys.has(w.toLowerCase()); })
       .slice(0, 5);
   } catch (e) {
     return [];
@@ -161,7 +163,7 @@ function speakFallback(text, accent) {
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = accent;
   const voices = window.speechSynthesis.getVoices();
-  const matchedVoice = voices.find(v => v.lang.replace('_', '-') === accent);
+  const matchedVoice = voices.find(function(v) { return v.lang.replace('_', '-') === accent; });
   if (matchedVoice) utterance.voice = matchedVoice;
   window.speechSynthesis.speak(utterance);
 }
