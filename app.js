@@ -31,38 +31,224 @@ function getRowsPerPage() {
 
 function getLinesPerNotePage() {
   const availableHeight = window.innerHeight - 210;
-  const lineHeight = 22.4;
+  const lineHeight = 23.1;
   return Math.max(8, Math.floor(availableHeight / lineHeight));
 }
 
-function paginateNoteContent(rawText) {
-  const linesPerPage = getLinesPerNotePage();
-  const maxCharsPerLine = window.innerWidth <= 640 ? 46 : 92;
-  const rawLines = rawText.split(/\r?\n/);
-  const visualLines = [];
+// Convert legacy plain-text notes (with **bold** or ==highlight==) to clean HTML
+function normalizeStoredNoteHtml(raw) {
+  if (!raw) return '';
+  const hasHtmlTags = /<(b|strong|i|em|u|mark|p|div|br|ul|ol|li|span)\b[^>]*>/i.test(raw);
+  if (hasHtmlTags) return raw;
 
-  for (let i = 0; i < rawLines.length; i++) {
-    const line = rawLines[i];
-    if (line.length <= maxCharsPerLine) {
-      visualLines.push(line);
-    } else {
-      let remaining = line;
-      while (remaining.length > maxCharsPerLine) {
-        let cut = remaining.lastIndexOf(' ', maxCharsPerLine);
-        if (cut <= 0) cut = maxCharsPerLine;
-        visualLines.push(remaining.slice(0, cut));
-        remaining = remaining.slice(cut).trimStart();
+  const escaped = raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  return escaped
+    .replace(/==(.+?)==/g, '<mark class="note-mark">$1</mark>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\r?\n/g, '<br>');
+}
+
+// Clean pasted HTML: strip external font-family, font-size, and background clutter while keeping bold, italic, underline, lists, and highlights
+function sanitizeRichHtml(dirtyHtml) {
+  const temp = document.createElement('div');
+  temp.innerHTML = dirtyHtml;
+
+  const allowedTags = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'MARK', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI', 'SPAN']);
+
+  function cleanNode(node) {
+    const children = Array.from(node.childNodes);
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i];
+      if (child.nodeType === Node.TEXT_NODE) continue;
+      if (child.nodeType !== Node.ELEMENT_NODE) {
+        child.remove();
+        continue;
       }
-      if (remaining.length > 0) visualLines.push(remaining);
+
+      const tag = child.tagName.toUpperCase();
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'META' || tag === 'LINK') {
+        child.remove();
+        continue;
+      }
+
+      cleanNode(child);
+
+      if (!allowedTags.has(tag)) {
+        const frag = document.createDocumentFragment();
+        while (child.firstChild) frag.appendChild(child.firstChild);
+        child.replaceWith(frag);
+        continue;
+      }
+
+      const fontWeight = child.style ? child.style.fontWeight : '';
+      const fontStyle = child.style ? child.style.fontStyle : '';
+      const textDec = child.style ? child.style.textDecoration : '';
+      const bgColor = child.style ? child.style.backgroundColor : '';
+
+      const isBoldSpan = tag === 'SPAN' && (fontWeight === 'bold' || parseInt(fontWeight, 10) >= 600);
+      const isItalicSpan = tag === 'SPAN' && fontStyle === 'italic';
+      const isUnderlineSpan = tag === 'SPAN' && textDec.includes('underline');
+      const isHighlightSpan = (tag === 'SPAN' || tag === 'MARK') && bgColor && bgColor !== 'transparent' && bgColor !== 'rgba(0, 0, 0, 0)' && bgColor !== 'rgb(255, 255, 255)';
+
+      // Remove all inline styles & classes so app font & size stay uniform
+      child.removeAttribute('style');
+      child.removeAttribute('class');
+
+      if (tag === 'MARK' || isHighlightSpan) {
+        const markEl = document.createElement('mark');
+        markEl.className = 'note-mark';
+        while (child.firstChild) markEl.appendChild(child.firstChild);
+        child.replaceWith(markEl);
+      } else if (tag === 'SPAN') {
+        let wrapper = null;
+        if (isBoldSpan) wrapper = document.createElement('strong');
+        else if (isItalicSpan) wrapper = document.createElement('em');
+        else if (isUnderlineSpan) wrapper = document.createElement('u');
+
+        if (wrapper) {
+          while (child.firstChild) wrapper.appendChild(child.firstChild);
+          child.replaceWith(wrapper);
+        } else {
+          const frag = document.createDocumentFragment();
+          while (child.firstChild) frag.appendChild(child.firstChild);
+          child.replaceWith(frag);
+        }
+      }
     }
   }
 
+  cleanNode(temp);
+  return temp.innerHTML;
+}
+
+// Paginate rich HTML blocks cleanly without breaking HTML tags mid-tag
+function paginateRichNoteHtml(rawContent) {
+  const html = normalizeStoredNoteHtml(rawContent);
+  const linesPerPage = getLinesPerNotePage();
+  const maxCharsPerLine = window.innerWidth <= 640 ? 46 : 92;
+
+  const container = document.createElement('div');
+  container.innerHTML = html;
+
+  const blocks = [];
+  let inlineBuffer = '';
+
+  function flushBuffer() {
+    if (inlineBuffer.trim() !== '') {
+      blocks.push('<div>' + inlineBuffer + '</div>');
+    }
+    inlineBuffer = '';
+  }
+
+  Array.from(container.childNodes).forEach(function(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      inlineBuffer += node.textContent
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const tag = node.tagName.toUpperCase();
+      if (tag === 'BR') {
+        blocks.push(inlineBuffer.trim() !== '' ? '<div>' + inlineBuffer + '</div>' : '<div><br></div>');
+        inlineBuffer = '';
+      } else if (tag === 'DIV' || tag === 'P' || tag === 'LI') {
+        flushBuffer();
+        const inner = node.innerHTML.trim();
+        blocks.push(tag === 'LI' ? '<div>• ' + inner + '</div>' : '<div>' + (inner || '<br>') + '</div>');
+      } else if (tag === 'UL' || tag === 'OL') {
+        flushBuffer();
+        Array.from(node.querySelectorAll('li')).forEach(function(li, idx) {
+          const prefix = tag === 'OL' ? (idx + 1) + '. ' : '• ';
+          blocks.push('<div>' + prefix + li.innerHTML + '</div>');
+        });
+      } else {
+        inlineBuffer += node.outerHTML;
+      }
+    }
+  });
+  flushBuffer();
+
+  if (blocks.length === 0) return [''];
+
   const pages = [];
-  for (let p = 0; p < visualLines.length; p += linesPerPage) {
-    pages.push(visualLines.slice(p, p + linesPerPage).join('\n'));
+  let currentChunk = [];
+  let currentLineCount = 0;
+
+  for (let i = 0; i < blocks.length; i++) {
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = blocks[i];
+    const plainLen = (tempDiv.textContent || '').length;
+    const estimatedLines = Math.max(1, Math.ceil(plainLen / maxCharsPerLine));
+
+    if (currentLineCount + estimatedLines > linesPerPage && currentChunk.length > 0) {
+      pages.push(currentChunk.join(''));
+      currentChunk = [];
+      currentLineCount = 0;
+    }
+    currentChunk.push(blocks[i]);
+    currentLineCount += estimatedLines;
+  }
+
+  if (currentChunk.length > 0) {
+    pages.push(currentChunk.join(''));
   }
   return pages.length > 0 ? pages : [''];
 }
+
+function applyRichFormat(command) {
+  document.execCommand(command, false, null);
+}
+
+function applyRichHighlight() {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+
+  const range = sel.getRangeAt(0);
+  const parentEl = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+    ? range.commonAncestorContainer
+    : range.commonAncestorContainer.parentElement;
+
+  const existingMark = parentEl ? parentEl.closest('mark.note-mark') : null;
+  if (existingMark) {
+    const textNode = document.createTextNode(existingMark.textContent);
+    existingMark.replaceWith(textNode);
+    return;
+  }
+
+  const mark = document.createElement('mark');
+  mark.className = 'note-mark';
+  try {
+    range.surroundContents(mark);
+  } catch (e) {
+    const extracted = range.extractContents();
+    mark.appendChild(extracted);
+    range.insertNode(mark);
+  }
+  sel.removeAllRanges();
+}
+
+// Attach paste sanitizer to all rich editors so pasted text keeps app font & size while keeping bold/italic/highlight
+document.addEventListener('DOMContentLoaded', function() {
+  const editors = document.querySelectorAll('.rich-editor');
+  editors.forEach(function(editor) {
+    editor.addEventListener('paste', function(e) {
+      e.preventDefault();
+      const htmlData = e.clipboardData ? e.clipboardData.getData('text/html') : '';
+      const textData = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+
+      if (htmlData) {
+        const cleanHtml = sanitizeRichHtml(htmlData);
+        document.execCommand('insertHTML', false, cleanHtml);
+      } else if (textData) {
+        document.execCommand('insertText', false, textData);
+      }
+    });
+  });
+});
 
 window.addEventListener('storage', function(e) {
   if (e.key === 'vocabWords' && e.newValue) {
@@ -147,6 +333,9 @@ function getNoteElements(noteType) {
   return {
     viewBox: document.getElementById(noteType + 'ViewBox'),
     editBox: document.getElementById(noteType + 'EditBox'),
+    boldBtn: document.getElementById(noteType + 'BoldBtn'),
+    italicBtn: document.getElementById(noteType + 'ItalicBtn'),
+    highlightBtn: document.getElementById(noteType + 'HighlightBtn'),
     editBtn: document.getElementById(noteType + 'EditBtn'),
     saveBtn: document.getElementById(noteType + 'SaveBtn'),
     cancelBtn: document.getElementById(noteType + 'CancelBtn')
@@ -160,14 +349,17 @@ function renderNotePage(noteType) {
 
   const isOwner = isWriteModeEnabled();
   const isEditing = isOwner && editingNoteType === noteType;
-  const fullText = noteTexts[noteType] || '';
+  const fullContent = noteTexts[noteType] || '';
   const placeholder = isOwner
-    ? 'No ' + meta.label + ' added yet. Click "Edit" to write your notes.'
+    ? 'No ' + meta.label + ' added yet. Click "Edit" to write or paste formatted notes.'
     : 'No ' + meta.label + ' available yet.';
 
   if (isEditing) {
     els.viewBox.style.display = 'none';
     els.editBox.style.display = 'block';
+    if (els.boldBtn) els.boldBtn.style.display = 'inline-block';
+    if (els.italicBtn) els.italicBtn.style.display = 'inline-block';
+    if (els.highlightBtn) els.highlightBtn.style.display = 'inline-block';
     els.editBtn.style.display = 'none';
     els.saveBtn.style.display = 'inline-block';
     els.cancelBtn.style.display = 'inline-block';
@@ -177,21 +369,26 @@ function renderNotePage(noteType) {
 
   els.editBox.style.display = 'none';
   els.viewBox.style.display = 'block';
+  if (els.boldBtn) els.boldBtn.style.display = 'none';
+  if (els.italicBtn) els.italicBtn.style.display = 'none';
+  if (els.highlightBtn) els.highlightBtn.style.display = 'none';
   els.editBtn.style.display = isOwner ? 'inline-block' : 'none';
   els.saveBtn.style.display = 'none';
   els.cancelBtn.style.display = 'none';
 
-  if (!fullText.trim()) {
+  const tempCheck = document.createElement('div');
+  tempCheck.innerHTML = normalizeStoredNoteHtml(fullContent);
+  if (!tempCheck.textContent.trim()) {
     els.viewBox.textContent = placeholder;
     els.viewBox.style.color = '#64748b';
     renderPagination(0, 0, true);
     return;
   }
 
-  const pages = paginateNoteContent(fullText);
+  const pages = paginateRichNoteHtml(fullContent);
   if (notePage >= pages.length) notePage = Math.max(0, pages.length - 1);
 
-  els.viewBox.textContent = pages[notePage];
+  els.viewBox.innerHTML = pages[notePage];
   els.viewBox.style.color = '#1e293b';
   renderPagination(pages.length, notePage + 1, true);
 }
@@ -200,7 +397,7 @@ function enableNoteEdit(noteType) {
   if (!isWriteModeEnabled()) return;
   editingNoteType = noteType;
   const els = getNoteElements(noteType);
-  els.editBox.value = noteTexts[noteType] || '';
+  els.editBox.innerHTML = normalizeStoredNoteHtml(noteTexts[noteType] || '');
   renderNotePage(noteType);
   els.editBox.focus();
 }
@@ -213,14 +410,14 @@ function cancelNoteEdit(noteType) {
 async function saveNoteText(noteType) {
   if (!isWriteModeEnabled()) return;
   const els = getNoteElements(noteType);
-  const updated = els.editBox.value;
-  noteTexts[noteType] = updated;
+  const cleanedHtml = sanitizeRichHtml(els.editBox.innerHTML);
+  noteTexts[noteType] = cleanedHtml;
   editingNoteType = null;
   notePage = 0;
   renderNotePage(noteType);
 
   els.saveBtn.disabled = true;
-  await pushNoteToGitHub(noteType, updated);
+  await pushNoteToGitHub(noteType, cleanedHtml);
   els.saveBtn.disabled = false;
 }
 
