@@ -17,7 +17,6 @@ let currentTab = 'learning';
 let highlightedWordId = null;
 const pinnedVisibleIds = new Set();
 let currentPage = 0;
-let notePage = 0;
 
 function isNoteTab(tab) {
   return Boolean(noteMeta[tab]);
@@ -27,12 +26,6 @@ function getRowsPerPage() {
   const availableHeight = window.innerHeight - 225;
   const rowHeight = window.innerWidth <= 640 ? 30 : 34;
   return Math.max(5, Math.min(12, Math.floor(availableHeight / rowHeight)));
-}
-
-function getLinesPerNotePage() {
-  const availableHeight = window.innerHeight - 210;
-  const lineHeight = 23.1;
-  return Math.max(8, Math.floor(availableHeight / lineHeight));
 }
 
 function normalizeStoredNoteHtml(raw) {
@@ -126,84 +119,6 @@ function sanitizeRichHtml(dirtyHtml) {
   return temp.innerHTML;
 }
 
-function paginateRichNoteHtml(rawContent) {
-  const html = normalizeStoredNoteHtml(rawContent);
-  const linesPerPage = getLinesPerNotePage();
-  const maxCharsPerLine = window.innerWidth <= 640 ? 46 : 92;
-
-  const container = document.createElement('div');
-  container.innerHTML = html;
-
-  const blocks = [];
-  let inlineBuffer = '';
-
-  function flushBuffer() {
-    if (inlineBuffer !== '') {
-      const splitLines = inlineBuffer.split(/\r?\n/);
-      for (let s = 0; s < splitLines.length; s++) {
-        const part = splitLines[s];
-        blocks.push(part.trim() === '' ? '<div><br></div>' : '<div>' + part + '</div>');
-      }
-      inlineBuffer = '';
-    }
-  }
-
-  Array.from(container.childNodes).forEach(function(node) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      const safeText = node.textContent
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-      inlineBuffer += safeText;
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      const tag = node.tagName.toUpperCase();
-      if (tag === 'BR') {
-        flushBuffer();
-        blocks.push('<div><br></div>');
-      } else if (tag === 'DIV' || tag === 'P' || tag === 'LI') {
-        flushBuffer();
-        const inner = node.innerHTML.trim();
-        blocks.push(tag === 'LI' ? '<div>• ' + inner + '</div>' : '<div>' + (inner || '<br>') + '</div>');
-      } else if (tag === 'UL' || tag === 'OL') {
-        flushBuffer();
-        Array.from(node.querySelectorAll('li')).forEach(function(li, idx) {
-          const prefix = tag === 'OL' ? (idx + 1) + '. ' : '• ';
-          blocks.push('<div>' + prefix + li.innerHTML + '</div>');
-        });
-      } else {
-        inlineBuffer += node.outerHTML;
-      }
-    }
-  });
-  flushBuffer();
-
-  if (blocks.length === 0) return [''];
-
-  const pages = [];
-  let currentChunk = [];
-  let currentLineCount = 0;
-
-  for (let i = 0; i < blocks.length; i++) {
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = blocks[i];
-    const plainLen = (tempDiv.textContent || '').length;
-    const estimatedLines = Math.max(1, Math.ceil(plainLen / maxCharsPerLine));
-
-    if (currentLineCount + estimatedLines > linesPerPage && currentChunk.length > 0) {
-      pages.push(currentChunk.join(''));
-      currentChunk = [];
-      currentLineCount = 0;
-    }
-    currentChunk.push(blocks[i]);
-    currentLineCount += estimatedLines;
-  }
-
-  if (currentChunk.length > 0) {
-    pages.push(currentChunk.join(''));
-  }
-  return pages.length > 0 ? pages : [''];
-}
-
 function applyRichFormat(command) {
   document.execCommand(command, false, null);
 }
@@ -236,38 +151,47 @@ function applyRichHighlight() {
   sel.removeAllRanges();
 }
 
-// Smooth scroll pagination inside the Edit box while keeping ~3 lines (70px) of context overlap
-function getEditorStepSize(editor) {
-  const overlapPx = 70; // ~3 lines of context kept visible from previous/next screen
-  return Math.max(100, editor.clientHeight - overlapPx);
+// Active scroll box for the current note tab (ViewBox or EditBox)
+function getActiveNoteBox(noteType) {
+  const suffix = editingNoteType === noteType ? 'EditBox' : 'ViewBox';
+  return document.getElementById(noteType + suffix);
 }
 
-function updateEditorPagination(noteType) {
+// Step size leaves ~3 lines (70px) of previous/next text visible for reading/editing context
+function getNoteScrollStep(box) {
+  const overlapPx = 70;
+  return Math.max(100, box.clientHeight - overlapPx);
+}
+
+function updateNoteScrollPagination(noteType) {
+  if (currentTab !== noteType) return;
   const bar = document.getElementById('paginationBar');
-  if (editingNoteType !== noteType || currentTab !== noteType) return;
+  const box = getActiveNoteBox(noteType);
+  if (!box) return;
 
-  const editor = document.getElementById(noteType + 'EditBox');
-  if (!editor) return;
-
-  const maxScroll = Math.max(0, editor.scrollHeight - editor.clientHeight);
-  if (maxScroll <= 10) {
+  const maxScroll = Math.max(0, box.scrollHeight - box.clientHeight);
+  if (maxScroll <= 8) {
     bar.classList.remove('visible');
     bar.innerHTML = '';
     return;
   }
 
-  const hasPrev = editor.scrollTop > 8;
-  const hasNext = editor.scrollTop < maxScroll - 8;
+  const hasPrev = box.scrollTop > 6;
+  const hasNext = box.scrollTop < maxScroll - 6;
 
-  const step = getEditorStepSize(editor);
-  const totalSections = Math.max(1, Math.ceil(maxScroll / step) + 1);
+  const step = getNoteScrollStep(box);
+  const totalSections = Math.max(2, Math.ceil(maxScroll / step) + 1);
   const currentSection = !hasNext
     ? totalSections
-    : Math.min(totalSections, Math.floor((editor.scrollTop + step * 0.4) / step) + 1);
+    : Math.min(totalSections, Math.round(box.scrollTop / step) + 1);
 
   let buttonsHTML = '';
-  if (hasPrev) buttonsHTML += '<button class="btn-page" onmousedown="event.preventDefault(); prevPage()">← Less</button>';
-  if (hasNext) buttonsHTML += '<button class="btn-page" onmousedown="event.preventDefault(); nextPage()">More →</button>';
+  if (hasPrev) {
+    buttonsHTML += '<button class="btn-page" onmousedown="event.preventDefault(); prevPage()">← Less</button>';
+  }
+  if (hasNext) {
+    buttonsHTML += '<button class="btn-page" onmousedown="event.preventDefault(); nextPage()">More →</button>';
+  }
 
   bar.innerHTML =
     '<div class="page-buttons">' + buttonsHTML + '</div>' +
@@ -275,20 +199,20 @@ function updateEditorPagination(noteType) {
   bar.classList.add('visible');
 }
 
-function scrollEditorWithOverlap(noteType, direction) {
-  const editor = document.getElementById(noteType + 'EditBox');
-  if (!editor) return;
+function scrollNoteWithOverlap(noteType, direction) {
+  const box = getActiveNoteBox(noteType);
+  if (!box) return;
 
-  const step = getEditorStepSize(editor);
-  const maxScroll = Math.max(0, editor.scrollHeight - editor.clientHeight);
-  const targetTop = Math.max(0, Math.min(maxScroll, editor.scrollTop + (direction * step)));
+  const step = getNoteScrollStep(box);
+  const maxScroll = Math.max(0, box.scrollHeight - box.clientHeight);
+  const targetTop = Math.max(0, Math.min(maxScroll, box.scrollTop + (direction * step)));
 
-  editor.scrollTo({ top: targetTop, behavior: 'smooth' });
-  setTimeout(function() { updateEditorPagination(noteType); }, 250);
-  setTimeout(function() { updateEditorPagination(noteType); }, 500);
+  box.scrollTo({ top: targetTop, behavior: 'smooth' });
+  setTimeout(function() { updateNoteScrollPagination(noteType); }, 250);
+  setTimeout(function() { updateNoteScrollPagination(noteType); }, 550);
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+function initNoteContainers() {
   const editors = document.querySelectorAll('.rich-editor');
   editors.forEach(function(editor) {
     const noteType = editor.id.replace('EditBox', '');
@@ -304,18 +228,32 @@ document.addEventListener('DOMContentLoaded', function() {
       } else if (textData) {
         document.execCommand('insertText', false, textData);
       }
-      setTimeout(function() { updateEditorPagination(noteType); }, 50);
+      setTimeout(function() { updateNoteScrollPagination(noteType); }, 50);
     });
 
     editor.addEventListener('input', function() {
-      updateEditorPagination(noteType);
+      updateNoteScrollPagination(noteType);
     });
 
     editor.addEventListener('scroll', function() {
-      updateEditorPagination(noteType);
+      updateNoteScrollPagination(noteType);
     });
   });
-});
+
+  const viewBoxes = document.querySelectorAll('.suffix-view-box');
+  viewBoxes.forEach(function(viewBox) {
+    const noteType = viewBox.id.replace('ViewBox', '');
+    viewBox.addEventListener('scroll', function() {
+      updateNoteScrollPagination(noteType);
+    });
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initNoteContainers);
+} else {
+  initNoteContainers();
+}
 
 window.addEventListener('storage', function(e) {
   if (e.key === 'vocabWords' && e.newValue) {
@@ -333,11 +271,12 @@ window.addEventListener('storage', function(e) {
 });
 
 function scrollToContentTop() {
-  const activeId = isNoteTab(currentTab) ? (currentTab + 'ViewBox') : 'tableWrapper';
-  const el = document.getElementById(activeId);
-  if (el) {
-    el.scrollTop = 0;
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const activeEl = isNoteTab(currentTab)
+    ? getActiveNoteBox(currentTab)
+    : document.getElementById('tableWrapper');
+  if (activeEl) {
+    activeEl.scrollTop = 0;
+    activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -372,7 +311,6 @@ function switchTab(tab) {
   pinnedVisibleIds.clear();
   currentTab = tab;
   currentPage = 0;
-  notePage = 0;
   editingNoteType = null;
   hideNotice();
 
@@ -430,7 +368,7 @@ function renderNotePage(noteType) {
     els.editBtn.style.display = 'none';
     els.saveBtn.style.display = 'inline-block';
     els.cancelBtn.style.display = 'inline-block';
-    setTimeout(function() { updateEditorPagination(noteType); }, 30);
+    setTimeout(function() { updateNoteScrollPagination(noteType); }, 30);
     return;
   }
 
@@ -443,32 +381,33 @@ function renderNotePage(noteType) {
   els.saveBtn.style.display = 'none';
   els.cancelBtn.style.display = 'none';
 
+  const normalizedHtml = normalizeStoredNoteHtml(fullContent);
   const tempCheck = document.createElement('div');
-  tempCheck.innerHTML = normalizeStoredNoteHtml(fullContent);
+  tempCheck.innerHTML = normalizedHtml;
+
   if (!tempCheck.textContent.trim()) {
     els.viewBox.textContent = placeholder;
     els.viewBox.style.color = '#64748b';
-    renderPagination(0, 0, true);
+    renderPagination(0, 0);
     return;
   }
 
-  const pages = paginateRichNoteHtml(fullContent);
-  if (notePage >= pages.length) notePage = Math.max(0, pages.length - 1);
-
-  els.viewBox.innerHTML = pages[notePage];
+  els.viewBox.innerHTML = normalizedHtml;
   els.viewBox.style.color = '#1e293b';
-  renderPagination(pages.length, notePage + 1, true);
+  els.viewBox.scrollTop = 0;
+  setTimeout(function() { updateNoteScrollPagination(noteType); }, 30);
 }
 
 function enableNoteEdit(noteType) {
   if (!isWriteModeEnabled()) return;
+  const prevScroll = document.getElementById(noteType + 'ViewBox').scrollTop || 0;
   editingNoteType = noteType;
   renderNotePage(noteType);
   const els = getNoteElements(noteType);
   els.editBox.innerHTML = normalizeStoredNoteHtml(noteTexts[noteType] || '');
-  els.editBox.scrollTop = 0;
+  els.editBox.scrollTop = prevScroll;
   els.editBox.focus();
-  setTimeout(function() { updateEditorPagination(noteType); }, 40);
+  setTimeout(function() { updateNoteScrollPagination(noteType); }, 40);
 }
 
 function cancelNoteEdit(noteType) {
@@ -482,7 +421,6 @@ async function saveNoteText(noteType) {
   const cleanedHtml = sanitizeRichHtml(els.editBox.innerHTML);
   noteTexts[noteType] = cleanedHtml;
   editingNoteType = null;
-  notePage = 0;
   renderNotePage(noteType);
 
   els.saveBtn.disabled = true;
@@ -492,31 +430,21 @@ async function saveNoteText(noteType) {
 
 function nextPage() {
   if (isNoteTab(currentTab)) {
-    if (editingNoteType === currentTab) {
-      scrollEditorWithOverlap(currentTab, 1);
-      return;
-    }
-    notePage += 1;
-    renderNotePage(currentTab);
-  } else {
-    currentPage += 1;
-    renderTable();
+    scrollNoteWithOverlap(currentTab, 1);
+    return;
   }
+  currentPage += 1;
+  renderTable();
   scrollToContentTop();
 }
 
 function prevPage() {
   if (isNoteTab(currentTab)) {
-    if (editingNoteType === currentTab) {
-      scrollEditorWithOverlap(currentTab, -1);
-      return;
-    }
-    notePage = Math.max(0, notePage - 1);
-    renderNotePage(currentTab);
-  } else {
-    currentPage = Math.max(0, currentPage - 1);
-    renderTable();
+    scrollNoteWithOverlap(currentTab, -1);
+    return;
   }
+  currentPage = Math.max(0, currentPage - 1);
+  renderTable();
   scrollToContentTop();
 }
 
@@ -991,11 +919,10 @@ function updateRatingFilterOptions(tabWords) {
   return select.value;
 }
 
-function renderPagination(totalItems, currentEndOrPage, isNoteMode) {
+function renderPagination(totalItems, currentEnd) {
   const bar = document.getElementById('paginationBar');
-  const activeIdx = isNoteMode ? notePage : currentPage;
-  const hasPrev = activeIdx > 0;
-  const hasNext = currentEndOrPage < totalItems;
+  const hasPrev = currentPage > 0;
+  const hasNext = currentEnd < totalItems;
 
   if (!hasPrev && !hasNext) {
     bar.classList.remove('visible');
@@ -1007,13 +934,9 @@ function renderPagination(totalItems, currentEndOrPage, isNoteMode) {
   if (hasPrev) buttonsHTML += '<button class="btn-page" onclick="prevPage()">← Less</button>';
   if (hasNext) buttonsHTML += '<button class="btn-page" onclick="nextPage()">More →</button>';
 
-  const infoText = isNoteMode
-    ? 'Page ' + currentEndOrPage + ' of ' + totalItems
-    : 'Showing ' + currentEndOrPage + ' of ' + totalItems;
-
   bar.innerHTML =
     '<div class="page-buttons">' + buttonsHTML + '</div>' +
-    '<span class="page-info">' + infoText + '</span>';
+    '<span class="page-info">Showing ' + currentEnd + ' of ' + totalItems + '</span>';
   bar.classList.add('visible');
 }
 
@@ -1037,7 +960,7 @@ function renderTable() {
   }
 
   if (currentTab === 'removed') {
-    renderPagination(0, 0, false);
+    renderPagination(0, 0);
     const removedBox = document.getElementById('removedWrapper');
     if (removed.length === 0) {
       removedBox.innerHTML = '<div class="empty-state">No removed words.</div>';
@@ -1081,7 +1004,7 @@ function renderTable() {
           : 'No matching word found.')
       : 'No words match your current filter.';
     tbody.innerHTML = '<tr><td colspan="' + colSpan + '" class="empty-state">' + emptyMsg + '</td></tr>';
-    renderPagination(0, 0, false);
+    renderPagination(0, 0);
     return;
   }
 
@@ -1093,7 +1016,7 @@ function renderTable() {
   const endIdx = Math.min(filtered.length, startIdx + pageSize);
   const visibleItems = filtered.slice(startIdx, endIdx);
 
-  renderPagination(filtered.length, endIdx, false);
+  renderPagination(filtered.length, endIdx);
 
   tbody.innerHTML = visibleItems.map(function(item) {
     const safeWord = item.word.replace(/'/g, "\\'");
@@ -1135,8 +1058,8 @@ function renderTable() {
 }
 
 window.addEventListener('resize', function() {
-  if (editingNoteType) {
-    updateEditorPagination(editingNoteType);
+  if (isNoteTab(currentTab)) {
+    updateNoteScrollPagination(currentTab);
   } else {
     renderTable();
   }
