@@ -1,21 +1,10 @@
-let words = JSON.parse(localStorage.getItem('vocabWords')) || [];
+let words = deduplicateWords(JSON.parse(localStorage.getItem('vocabWords')) || []);
 let currentTab = 'learning';
-let fileSha = null;
-let currentAudioPlayer = null;
 let highlightedWordId = null;
-const runtimeCache = {};
 const pinnedVisibleIds = new Set();
 
 let lastDeleted = null;
 let undoTimer = null;
-
-let syncDebounceTimer = null;
-let errorDelayTimer = null;
-let isPushing = false;
-let hasPendingPush = false;
-let hasUnsyncedChanges = false;
-let isFilePickerOpen = false;
-
 let currentPage = 0;
 
 function getRowsPerPage() {
@@ -23,286 +12,6 @@ function getRowsPerPage() {
   const rowHeight = window.innerWidth <= 640 ? 30 : 34;
   return Math.max(5, Math.min(12, Math.floor(availableHeight / rowHeight)));
 }
-
-function formatWord(str) {
-  const clean = str
-    .replace(/[^a-zA-Z\s'-]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!clean) return '';
-  return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
-}
-
-function deduplicateWords(list) {
-  const seen = new Set();
-  const unique = [];
-  for (const item of list) {
-    const formatted = formatWord(item.word);
-    if (!formatted) continue;
-    const key = formatted.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      unique.push({
-        id: item.id || (Date.now() + Math.random()),
-        word: formatted,
-        rating: item.rating || 0,
-        done: !!item.done
-      });
-    }
-  }
-  return unique;
-}
-
-function getGoogleSearchUrl(word) {
-  const url = new URL('https://google.com');
-  url.searchParams.set('q', word.toLowerCase() + ' meaning and pronunciation');
-  return url.toString();
-}
-
-function detectRepoFromUrl() {
-  const host = window.location.hostname;
-  const pathParts = window.location.pathname.split('/').filter(Boolean);
-  if (host.endsWith('.github.io')) {
-    const user = host.replace('.github.io', '');
-    return {
-      owner: user,
-      repo: pathParts[0] || (user + '.github.io')
-    };
-  }
-  return { owner: '', repo: '' };
-}
-
-const detected = detectRepoFromUrl();
-const savedConfig = JSON.parse(localStorage.getItem('ghVocabConfig')) || {};
-const ghConfig = {
-  owner: savedConfig.owner || detected.owner,
-  repo: savedConfig.repo || detected.repo,
-  token: savedConfig.token || ''
-};
-
-document.getElementById('ghOwner').value = ghConfig.owner;
-document.getElementById('ghRepo').value = ghConfig.repo;
-document.getElementById('ghToken').value = ghConfig.token;
-
-function getGitHubApiUrl() {
-  return 'https://github.com' + ghConfig.owner + '/' + ghConfig.repo + '/contents/vocab.json';
-}
-
-function scheduleError(text, openPanel = false, immediate = false) {
-  if (isFilePickerOpen) return;
-  if (errorDelayTimer) clearTimeout(errorDelayTimer);
-
-  const displayFn = function() {
-    if (isFilePickerOpen) return;
-    const el = document.getElementById('syncStatus');
-    el.textContent = text;
-    el.className = 'status-badge status-error';
-    if (openPanel) {
-      document.getElementById('settingsPanel').classList.add('open');
-    }
-  };
-
-  if (immediate) {
-    displayFn();
-  } else {
-    errorDelayTimer = setTimeout(displayFn, 5000);
-  }
-}
-
-function clearError() {
-  if (errorDelayTimer) {
-    clearTimeout(errorDelayTimer);
-    errorDelayTimer = null;
-  }
-  const el = document.getElementById('syncStatus');
-  el.textContent = '';
-  el.className = 'status-badge';
-  document.getElementById('settingsPanel').classList.remove('open');
-}
-
-async function saveSettings() {
-  ghConfig.owner = document.getElementById('ghOwner').value.trim();
-  ghConfig.repo = document.getElementById('ghRepo').value.trim();
-  ghConfig.token = document.getElementById('ghToken').value.trim();
-  localStorage.setItem('ghVocabConfig', JSON.stringify(ghConfig));
-  clearError();
-
-  if (words.length > 0 && !fileSha) {
-    await pullFromGitHub(true);
-  } else {
-    await pullFromGitHub(false);
-  }
-}
-
-async function fetchWithMobileRetry(url, options = {}) {
-  try {
-    return await fetch(url, options);
-  } catch (err) {
-    await new Promise(function(resolve) { setTimeout(resolve, 1500); });
-    return await fetch(url, options);
-  }
-}
-
-async function pullFromGitHub(pushLocalAfter = false) {
-  if (!ghConfig.owner || !ghConfig.repo || isFilePickerOpen) return;
-
-  const headers = { 'Accept': 'application/vnd.github.v3+json' };
-  if (ghConfig.token) {
-    headers['Authorization'] = 'Bearer ' + ghConfig.token;
-  }
-
-  try {
-    const res = await fetchWithMobileRetry(getGitHubApiUrl(), { headers, cache: 'no-store' });
-
-    if (res.status === 404) {
-      if (ghConfig.token && words.length > 0) {
-        queueGitHubSync(true);
-      }
-      return;
-    }
-    if (!res.ok) {
-      throw new Error('HTTP ' + res.status);
-    }
-
-    const data = await res.json();
-    fileSha = data.sha;
-    const decodedContent = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
-    const rawRemote = JSON.parse(decodedContent);
-    const remoteWords = deduplicateWords(rawRemote);
-    const hadRemoteDuplicates = remoteWords.length < rawRemote.length;
-
-    if (pushLocalAfter) {
-      const existingKeys = new Set(remoteWords.map(w => w.word.toLowerCase()));
-      const newLocal = words.filter(w => !existingKeys.has(w.word.toLowerCase()));
-      words = deduplicateWords([...newLocal, ...remoteWords]);
-      queueGitHubSync(true);
-    } else {
-      words = remoteWords;
-      localStorage.setItem('vocabWords', JSON.stringify(words));
-      renderTable();
-      if (hadRemoteDuplicates && ghConfig.token) {
-        queueGitHubSync(true);
-      }
-    }
-    hasUnsyncedChanges = false;
-    clearError();
-  } catch (err) {
-    if (isFilePickerOpen) return;
-    console.error('Pull Error:', err);
-    scheduleError('Sync Error (' + err.message + ')', true, false);
-  }
-}
-
-function queueGitHubSync(immediate = false) {
-  words = deduplicateWords(words);
-  hasUnsyncedChanges = true;
-  localStorage.setItem('vocabWords', JSON.stringify(words));
-  renderTable();
-
-  if (isFilePickerOpen) return;
-
-  if (!ghConfig.token) {
-    scheduleError('Token required to save to GitHub', true, true);
-    return;
-  }
-
-  if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
-  syncDebounceTimer = setTimeout(function() {
-    executeQueuedPush();
-  }, immediate ? 0 : 1200);
-}
-
-async function executeQueuedPush() {
-  if (isFilePickerOpen) {
-    hasPendingPush = true;
-    return;
-  }
-  if (isPushing) {
-    hasPendingPush = true;
-    return;
-  }
-
-  isPushing = true;
-  hasPendingPush = false;
-
-  const jsonString = JSON.stringify(words, null, 2);
-  const base64Content = btoa(unescape(encodeURIComponent(jsonString)));
-
-  const body = {
-    message: 'Update vocabulary list (' + new Date().toLocaleTimeString() + ')',
-    content: base64Content
-  };
-  if (fileSha) body.sha = fileSha;
-
-  try {
-    const res = await fetchWithMobileRetry(getGitHubApiUrl(), {
-      method: 'PUT',
-      headers: {
-        'Authorization': 'Bearer ' + ghConfig.token,
-        'Accept': 'application/vnd.github.v3+json',
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(body)
-    });
-
-    if (res.status === 409) {
-      const latestRes = await fetchWithMobileRetry(getGitHubApiUrl(), {
-        headers: {
-          'Authorization': 'Bearer ' + ghConfig.token,
-          'Accept': 'application/vnd.github.v3+json'
-        },
-        cache: 'no-store'
-      });
-      if (latestRes.ok) {
-        const latestData = await latestRes.json();
-        fileSha = latestData.sha;
-        hasPendingPush = true;
-      } else {
-        throw new Error('HTTP 409');
-      }
-    } else if (!res.ok) {
-      throw new Error('HTTP ' + res.status);
-    } else {
-      const data = await res.json();
-      fileSha = data.content.sha;
-      hasUnsyncedChanges = false;
-      clearError();
-    }
-  } catch (err) {
-    if (isFilePickerOpen) return;
-    console.error('Push Error:', err);
-    scheduleError('Sync Error (' + err.message + ')', true, false);
-  } finally {
-    isPushing = false;
-    if (hasPendingPush && !isFilePickerOpen) {
-      executeQueuedPush();
-    }
-  }
-}
-
-window.addEventListener('focus', function() {
-  if (isFilePickerOpen) {
-    setTimeout(function() {
-      isFilePickerOpen = false;
-      if (hasUnsyncedChanges && ghConfig.token) {
-        executeQueuedPush();
-      }
-    }, 600);
-  }
-});
-
-window.addEventListener('online', function() {
-  if (hasUnsyncedChanges && ghConfig.token && !isFilePickerOpen) {
-    executeQueuedPush();
-  }
-});
-
-window.addEventListener('beforeunload', function(e) {
-  if ((isPushing || hasUnsyncedChanges) && ghConfig.token) {
-    e.preventDefault();
-    e.returnValue = '';
-  }
-});
 
 window.addEventListener('storage', function(e) {
   if (e.key === 'vocabWords' && e.newValue) {
@@ -417,107 +126,6 @@ function moveExistingToLearn(id) {
   setTimeout(function() { highlightedWordId = null; }, 2000);
 }
 
-async function fetchSpellingSuggestions(wrongWord) {
-  try {
-    const res = await fetchWithMobileRetry('https://datamuse.com' + encodeURIComponent(wrongWord) + '&max=6');
-    if (!res.ok) return [];
-    const list = await res.json();
-    const existingKeys = new Set(words.map(w => w.word.toLowerCase()));
-    return list
-      .map(item => formatWord(item.word))
-      .filter(w => w && w.toLowerCase() !== wrongWord.toLowerCase() && !existingKeys.has(w.toLowerCase()))
-      .slice(0, 5);
-  } catch (e) {
-    return [];
-  }
-}
-
-async function fetchWordDetailsLive(word) {
-  const key = word.toLowerCase();
-  if (runtimeCache[key]) return runtimeCache[key];
-
-  const result = {
-    phonetic: '',
-    audioUS: '',
-    audioUK: '',
-    meanings: [],
-    examples: []
-  };
-
-  try {
-    const res = await fetchWithMobileRetry('https://dictionaryapi.dev' + encodeURIComponent(key));
-    if (res.ok) {
-      const entries = await res.json();
-      for (const entry of entries) {
-        if (!result.phonetic && entry.phonetic) result.phonetic = entry.phonetic;
-        if (entry.phonetics) {
-          for (const p of entry.phonetics) {
-            if (!result.phonetic && p.text) result.phonetic = p.text;
-            if (p.audio) {
-              const url = p.audio.startsWith('//') ? 'https:' + p.audio : p.audio;
-              if (url.includes('-us.') || url.includes('_us_')) {
-                if (!result.audioUS) result.audioUS = url;
-              } else if (url.includes('-uk.') || url.includes('-gb.') || url.includes('_gb_')) {
-                if (!result.audioUK) result.audioUK = url;
-              } else if (!result.audioUS) {
-                result.audioUS = url;
-              }
-            }
-          }
-        }
-        if (entry.meanings) {
-          for (const m of entry.meanings) {
-            for (const d of m.definitions) {
-              if (result.meanings.length < 4) {
-                result.meanings.push({ pos: m.partOfSpeech, def: d.definition });
-              }
-              if (d.example && result.examples.length < 3 && !result.examples.includes(d.example)) {
-                result.examples.push(d.example);
-              }
-            }
-          }
-        }
-      }
-    }
-  } catch (e) {}
-
-  if (result.meanings.length === 0) {
-    try {
-      const dmRes = await fetchWithMobileRetry('https://datamuse.com' + encodeURIComponent(key) + '&md=d&max=1');
-      if (dmRes.ok) {
-        const dmData = await dmRes.json();
-        if (dmData[0] && dmData[0].defs) {
-          dmData[0].defs.slice(0, 4).forEach(function(rawDef) {
-            const parts = rawDef.split('\t');
-            result.meanings.push({ pos: parts[0] || 'def', def: parts[1] || rawDef });
-          });
-        }
-      }
-    } catch (e) {}
-  }
-
-  if (result.examples.length < 2) {
-    try {
-      const tatUrl = 'https://tatoeba.org' + encodeURIComponent(key) + '&sort=relevance';
-      const tatRes = await fetchWithMobileRetry(tatUrl);
-      if (tatRes.ok) {
-        const tatData = await tatRes.json();
-        if (tatData.results) {
-          for (const item of tatData.results) {
-            if (item.text && item.text.length <= 160 && !result.examples.includes(item.text)) {
-              result.examples.push(item.text);
-              if (result.examples.length >= 3) break;
-            }
-          }
-        }
-      }
-    } catch (e) {}
-  }
-
-  runtimeCache[key] = result;
-  return result;
-}
-
 function triggerFileUpload() {
   isFilePickerOpen = true;
   if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
@@ -571,9 +179,6 @@ async function handleFileUpload(event) {
         ? 'ℹ️ All <strong>' + duplicateCount + '</strong> valid words in <strong>' + file.name + '</strong> are already in your list.'
         : '⚠️ No valid words found in <strong>' + file.name + '</strong>. Make sure words are separated by commas or new lines.';
       showNotice(msg, duplicateCount > 0);
-      fileBtn.disabled = false;
-      addBtn.disabled = false;
-      fileBtn.textContent = '📄 Add from File';
       return;
     }
 
@@ -593,11 +198,8 @@ async function handleFileUpload(event) {
       );
 
       for (const r of results) {
-        if (r.valid) {
-          validNewWords.push(r.word);
-        } else {
-          invalidWords.push(r.word);
-        }
+        if (r.valid) validNewWords.push(r.word);
+        else invalidWords.push(r.word);
       }
     }
 
@@ -685,17 +287,11 @@ async function addWord(overrideWord = null) {
       } else {
         showNotice('<span>⚠️ <strong>"' + formattedWord + '"</strong> not found in dictionary.</span>', false);
       }
-      btn.disabled = false;
-      btn.textContent = '+ Add';
       renderTable();
       return;
     }
 
-    if (words.some(w => w.word.toLowerCase() === formattedWord.toLowerCase())) {
-      btn.disabled = false;
-      btn.textContent = '+ Add';
-      return;
-    }
+    if (words.some(w => w.word.toLowerCase() === formattedWord.toLowerCase())) return;
 
     const newId = Date.now() + Math.random();
     words.unshift({
@@ -708,47 +304,15 @@ async function addWord(overrideWord = null) {
     input.value = '';
     clearBtn.style.display = 'none';
     highlightedWordId = newId;
-    btn.disabled = false;
-    btn.textContent = '+ Add';
     switchTab('learning');
     queueGitHubSync(false);
     setTimeout(function() { highlightedWordId = null; }, 2000);
   } catch (err) {
     scheduleError('Lookup failed (check internet connection)', false, false);
+  } finally {
     btn.disabled = false;
     btn.textContent = '+ Add';
   }
-}
-
-async function playPronunciation(wordText, accent) {
-  if (currentAudioPlayer) {
-    currentAudioPlayer.pause();
-    currentAudioPlayer = null;
-  }
-  window.speechSynthesis.cancel();
-
-  const details = await fetchWordDetailsLive(wordText);
-  const audioUrl = accent === 'en-US' ? details.audioUS : details.audioUK;
-
-  if (audioUrl) {
-    currentAudioPlayer = new Audio(audioUrl);
-    currentAudioPlayer.play().catch(function() { speakFallback(wordText, accent); });
-  } else {
-    speakFallback(wordText, accent);
-  }
-}
-
-function speakFallback(text, accent) {
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = accent;
-  const voices = window.speechSynthesis.getVoices();
-  const matchedVoice = voices.find(v => v.lang.replace('_', '-') === accent);
-  if (matchedVoice) utterance.voice = matchedVoice;
-  window.speechSynthesis.speak(utterance);
-}
-
-if (typeof window.speechSynthesis !== 'undefined') {
-  window.speechSynthesis.onvoiceschanged = function() { window.speechSynthesis.getVoices(); };
 }
 
 async function openWordModal(id) {
@@ -921,12 +485,8 @@ function renderPagination(totalFiltered, endIdx) {
   }
 
   let buttonsHTML = '';
-  if (hasPrev) {
-    buttonsHTML += '<button class="btn-page" onclick="prevPage()">← Less</button>';
-  }
-  if (hasNext) {
-    buttonsHTML += '<button class="btn-page" onclick="nextPage()">More →</button>';
-  }
+  if (hasPrev) buttonsHTML += '<button class="btn-page" onclick="prevPage()">← Less</button>';
+  if (hasNext) buttonsHTML += '<button class="btn-page" onclick="nextPage()">More →</button>';
 
   bar.innerHTML =
     '<div class="page-buttons">' + buttonsHTML + '</div>' +
@@ -949,7 +509,6 @@ function renderTable() {
   const ratingVal = updateRatingFilterOptions(tabWords);
 
   let filtered = tabWords;
-
   const query = document.getElementById('wordInput').value.trim().toLowerCase();
   if (query) {
     filtered = filtered.filter(w => w.word.toLowerCase().includes(query));
@@ -1020,6 +579,5 @@ function renderTable() {
 
 window.addEventListener('resize', function() { renderTable(); });
 
-words = deduplicateWords(words);
 renderTable();
 pullFromGitHub();
