@@ -17,7 +17,6 @@ body {
   padding: 14px 24px;
 }
 
-/* Guest Read-Only Visibility Rules */
 body.guest-mode .owner-only,
 body.guest-mode col.col-actions,
 body.guest-mode .col-actions-header,
@@ -38,7 +37,6 @@ body.guest-mode .stars { cursor: default; }
   height: 100%;
 }
 
-/* Top Header & Stats */
 .top-bar {
   display: flex;
   justify-content: space-between;
@@ -56,7 +54,6 @@ h1 { font-size: 20px; font-weight: 700; margin: 0; color: #0f172a; }
 }
 .status-error { display: inline-block; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
 
-/* Settings Box */
 .settings-panel {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -71,7 +68,6 @@ h1 { font-size: 20px; font-weight: 700; margin: 0; color: #0f172a; }
 .settings-title { font-weight: 600; font-size: 13.5px; margin-bottom: 8px; }
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr 2fr auto; gap: 8px; align-items: center; }
 
-/* Pill Tabs */
 .tabs-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; flex-shrink: 0; }
 .tab-btn {
   padding: 6px 13px;
@@ -92,7 +88,6 @@ h1 { font-size: 20px; font-weight: 700; margin: 0; color: #0f172a; }
   box-shadow: 0 2px 4px rgba(91, 70, 246, 0.25);
 }
 
-/* Unified Search/Add & Filter Toolbar */
 .controls-row {
   display: flex;
   gap: 8px;
@@ -153,7 +148,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: #5b46f6
 .btn-secondary:hover { background: #f1f5f9; border-color: #94a3b8; color: #0f172a; }
 .btn-secondary:disabled { opacity: 0.6; cursor: not-allowed; }
 
-/* Notice / Spellcheck / Duplicate Banner */
 .notice-bar {
   display: none;
   align-items: center;
@@ -203,7 +197,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: #5b46f6
   padding: 2px 6px;
 }
 
-/* Fixed-Column Table Styling */
 .table-wrapper {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -294,7 +287,6 @@ tbody tr.highlight-row {
   border-color: #cbd5e1;
 }
 
-/* Compact Audio Buttons */
 .audio-group { display: flex; gap: 5px; white-space: nowrap; }
 .btn-audio {
   padding: 3px 8px;
@@ -311,7 +303,6 @@ tbody tr.highlight-row {
 }
 .btn-audio:hover { background: #f1f5f9; border-color: #94a3b8; }
 
-/* Compact Star Rating + Clear Cross Button */
 .rating-wrap {
   display: inline-flex;
   align-items: center;
@@ -339,7 +330,6 @@ tbody tr.highlight-row {
   border-color: #fecaca;
 }
 
-/* Compact Status Pill & Actions */
 .actions-cell { white-space: nowrap; }
 .action-group { display: flex; gap: 5px; align-items: center; justify-content: flex-end; }
 .pill-status {
@@ -369,7 +359,6 @@ tbody tr.highlight-row {
 .btn-del:hover { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
 .empty-state { text-align: center; padding: 28px 16px; color: #64748b; font-size: 13px; }
 
-/* Removed Words Compact Tag Container */
 .removed-wrapper {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -414,7 +403,6 @@ tbody tr.highlight-row {
   border-color: #fecaca;
 }
 
-/* Rich Notes Pages (Suffixes, Correct Usage, Sounds Rules, Roots) */
 .suffixes-wrapper {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -479,6 +467,30 @@ tbody tr.highlight-row {
   color: #94a3b8;
   pointer-events: none;
 }
+.suffix-view-box table,
+.rich-editor table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  table-layout: auto;
+  font-size: 13.5px;
+}
+.suffix-view-box th,
+.suffix-view-box td,
+.rich-editor th,
+.rich-editor td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+}
+.suffix-view-box th,
+.rich-editor th {
+  font-weight: 700;
+  color: #0f172a;
+  background: #f8fafc;
+}
 .note-mark {
   background-color: #fef08a;
   color: #0f172a;
@@ -490,7 +502,6 @@ tbody tr.highlight-row {
   font-size: 12.5px;
 }
 
-/* Bottom Single-Page Pagination */
 .pagination-bar {
   display: none;
   grid-template-columns: 1fr auto 1fr;
@@ -529,7 +540,6 @@ tbody tr.highlight-row {
   white-space: nowrap;
 }
 
-/* Mobile Responsive Overrides */
 @media (max-width: 640px) {
   body { padding: 8px 8px; }
   h1 { font-size: 16px; }
@@ -569,9 +579,9 @@ tbody tr.highlight-row {
   .btn-page { padding: 4px 9px; font-size: 11px; }
   .page-info { font-size: 10.5px; }
   .suffixes-wrapper { padding: 12px; }
+  .suffix-view-box th, .suffix-view-box td, .rich-editor th, .rich-editor td { padding: 6px 6px; font-size: 12px; }
 }
 
-/* Popup Modal & Bulk Input Styling */
 .modal-overlay {
   position: fixed;
   inset: 0;
