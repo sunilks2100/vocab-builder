@@ -101,6 +101,8 @@ function resetPageAndRender() {
 }
 
 function switchTab(tab) {
+  if (tab === 'removed' && !hasAdminToken()) return;
+
   pinnedVisibleIds.clear();
   currentTab = tab;
   currentPage = 0;
@@ -139,11 +141,12 @@ function renderNotePage(noteType) {
   const els = getNoteElements(noteType);
   if (!els.viewBox) return;
 
-  const isEditing = editingNoteType === noteType;
+  const isOwner = hasAdminToken();
+  const isEditing = isOwner && editingNoteType === noteType;
   const fullText = noteType === 'usage' ? usageText : suffixText;
   const placeholder = noteType === 'usage'
-    ? 'No correct usage notes added yet. Click "Edit" to write your notes.'
-    : 'No suffixes notes added yet. Click "Edit" to write your notes.';
+    ? (isOwner ? 'No correct usage notes added yet. Click "Edit" to write your notes.' : 'No correct usage notes available yet.')
+    : (isOwner ? 'No suffixes notes added yet. Click "Edit" to write your notes.' : 'No suffixes notes available yet.');
 
   if (isEditing) {
     els.viewBox.style.display = 'none';
@@ -157,7 +160,7 @@ function renderNotePage(noteType) {
 
   els.editBox.style.display = 'none';
   els.viewBox.style.display = 'block';
-  els.editBtn.style.display = 'inline-block';
+  els.editBtn.style.display = isOwner ? 'inline-block' : 'none';
   els.saveBtn.style.display = 'none';
   els.cancelBtn.style.display = 'none';
 
@@ -177,6 +180,7 @@ function renderNotePage(noteType) {
 }
 
 function enableNoteEdit(noteType) {
+  if (!hasAdminToken()) return;
   editingNoteType = noteType;
   const els = getNoteElements(noteType);
   els.editBox.value = noteType === 'usage' ? usageText : suffixText;
@@ -190,6 +194,7 @@ function cancelNoteEdit(noteType) {
 }
 
 async function saveNoteText(noteType) {
+  if (!hasAdminToken()) return;
   const els = getNoteElements(noteType);
   const updated = els.editBox.value;
   if (noteType === 'usage') {
@@ -265,6 +270,7 @@ function locateExistingWord(id) {
 }
 
 function moveExistingToLearn(id) {
+  if (!hasAdminToken()) return;
   hideNotice();
   const target = words.find(function(w) { return w.id === id; });
   if (!target) return;
@@ -280,6 +286,7 @@ function moveExistingToLearn(id) {
 }
 
 async function processBulkWordText(rawText, sourceLabel, progressCallback) {
+  if (!hasAdminToken()) return;
   const rawTokens = rawText.split(/[\r\n,]+/);
   const activeKeys = new Set(words.filter(function(w) { return !w.removed; }).map(function(w) { return w.word.toLowerCase(); }));
   const seenInBatch = new Set();
@@ -370,6 +377,7 @@ async function processBulkWordText(rawText, sourceLabel, progressCallback) {
 }
 
 function triggerFileUpload() {
+  if (!hasAdminToken()) return;
   isFilePickerOpen = true;
   if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
   if (errorDelayTimer) clearTimeout(errorDelayTimer);
@@ -380,9 +388,10 @@ function triggerFileUpload() {
 
 async function handleFileUpload(event) {
   isFilePickerOpen = false;
+  if (!hasAdminToken()) return;
   const file = event.target.files && event.target.files[0];
   if (!file) {
-    if (hasUnsyncedChanges && ghConfig.token) executeQueuedPush();
+    if (hasUnsyncedChanges) executeQueuedPush();
     return;
   }
 
@@ -413,6 +422,7 @@ async function handleFileUpload(event) {
 }
 
 function openBulkModal() {
+  if (!hasAdminToken()) return;
   document.getElementById('bulkStatus').textContent = '';
   document.getElementById('bulkModal').classList.add('open');
   setTimeout(function() {
@@ -432,6 +442,7 @@ function clearBulkTextarea() {
 }
 
 async function submitBulkWords() {
+  if (!hasAdminToken()) return;
   const box = document.getElementById('bulkTextarea');
   const rawText = box.value.trim();
   const statusEl = document.getElementById('bulkStatus');
@@ -469,6 +480,7 @@ async function submitBulkWords() {
 }
 
 async function addWord(overrideWord) {
+  if (!hasAdminToken()) return;
   const input = document.getElementById('wordInput');
   const clearBtn = document.getElementById('clearInputBtn');
   const btn = document.getElementById('addBtn');
@@ -585,6 +597,7 @@ document.addEventListener('keydown', function(e) {
 });
 
 function setRating(id, ratingValue) {
+  if (!hasAdminToken()) return;
   const item = words.find(function(w) { return w.id === id; });
   if (item) {
     pinnedVisibleIds.add(id);
@@ -594,6 +607,7 @@ function setRating(id, ratingValue) {
 }
 
 function clearRating(id) {
+  if (!hasAdminToken()) return;
   const item = words.find(function(w) { return w.id === id; });
   if (item) {
     pinnedVisibleIds.add(id);
@@ -603,6 +617,7 @@ function clearRating(id) {
 }
 
 function toggleDone(id) {
+  if (!hasAdminToken()) return;
   const item = words.find(function(w) { return w.id === id; });
   if (item) {
     pinnedVisibleIds.delete(id);
@@ -612,6 +627,7 @@ function toggleDone(id) {
 }
 
 function deleteWord(id) {
+  if (!hasAdminToken()) return;
   const item = words.find(function(w) { return w.id === id; });
   if (!item) return;
 
@@ -623,19 +639,22 @@ function deleteWord(id) {
 }
 
 function permanentlyDeleteWord(id) {
+  if (!hasAdminToken()) return;
   words = words.filter(function(w) { return w.id !== id; });
   queueGitHubSync(false);
 }
 
 function renderStarsHTML(item) {
+  const isOwner = hasAdminToken();
   const current = item.rating || 0;
-  let html = '<div class="rating-wrap"><div class="stars" title="Rate this word">';
+  let html = '<div class="rating-wrap"><div class="stars"' + (isOwner ? ' title="Rate this word"' : '') + '>';
   for (let i = 1; i <= 5; i++) {
     const cls = i <= current ? 'star-filled' : 'star-empty';
-    html += '<span class="' + cls + '" onclick="setRating(' + item.id + ', ' + i + ')">★</span>';
+    const clickAttr = isOwner ? ' onclick="setRating(' + item.id + ', ' + i + ')"' : '';
+    html += '<span class="' + cls + '"' + clickAttr + '>★</span>';
   }
   html += '</div>';
-  if (current > 0) {
+  if (isOwner && current > 0) {
     html += '<button class="btn-clear-rating" onclick="clearRating(' + item.id + ')" title="Clear rating">×</button>';
   }
   html += '</div>';
@@ -712,6 +731,7 @@ function renderPagination(totalItems, currentEndOrPage, isNoteMode) {
 }
 
 function renderTable() {
+  const isOwner = hasAdminToken();
   const toLearn = words.filter(function(w) { return !w.removed && !w.done; });
   const completed = words.filter(function(w) { return !w.removed && w.done; });
   const removed = words.filter(function(w) { return w.removed; });
@@ -766,11 +786,14 @@ function renderTable() {
   }
 
   const tbody = document.getElementById('tableBody');
+  const colSpan = isOwner ? 4 : 3;
   if (filtered.length === 0) {
     const emptyMsg = query
-      ? 'No matching word in this tab — press <strong>Enter</strong> or click <strong>+ Add</strong> to add it.'
+      ? (isOwner
+          ? 'No matching word in this tab — press <strong>Enter</strong> or click <strong>+ Add</strong> to add it.'
+          : 'No matching word found.')
       : 'No words match your current filter.';
-    tbody.innerHTML = '<tr><td colspan="4" class="empty-state">' + emptyMsg + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="' + colSpan + '" class="empty-state">' + emptyMsg + '</td></tr>';
     renderPagination(0, 0, false);
     return;
   }
@@ -794,6 +817,15 @@ function renderTable() {
     const ukLabel = isMobile ? '🔊🇬🇧' : '🔊 UK';
     const rowClass = item.id === highlightedWordId ? ' class="highlight-row"' : '';
 
+    const actionsCellHTML = isOwner
+      ? '<td class="actions-cell">' +
+          '<div class="action-group">' +
+            '<button class="pill-status ' + (item.done ? 'pill-done' : 'pill-learn') + '" onclick="toggleDone(' + item.id + ')" title="' + (item.done ? 'Move to Learn' : 'Mark Done') + '">' + doneLabel + '</button>' +
+            '<button class="btn-icon btn-del" onclick="deleteWord(' + item.id + ')" title="Move to Removed">✕</button>' +
+          '</div>' +
+        '</td>'
+      : '';
+
     return (
       '<tr' + rowClass + '>' +
         '<td>' +
@@ -809,12 +841,7 @@ function renderTable() {
           '</div>' +
         '</td>' +
         '<td>' + renderStarsHTML(item) + '</td>' +
-        '<td class="actions-cell">' +
-          '<div class="action-group">' +
-            '<button class="pill-status ' + (item.done ? 'pill-done' : 'pill-learn') + '" onclick="toggleDone(' + item.id + ')" title="' + (item.done ? 'Move to Learn' : 'Mark Done') + '">' + doneLabel + '</button>' +
-            '<button class="btn-icon btn-del" onclick="deleteWord(' + item.id + ')" title="Move to Removed">✕</button>' +
-          '</div>' +
-        '</td>' +
+        actionsCellHTML +
       '</tr>'
     );
   }).join('');
