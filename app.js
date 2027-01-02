@@ -1,15 +1,52 @@
 let words = deduplicateWords(JSON.parse(localStorage.getItem('vocabWords')) || []);
 let suffixText = localStorage.getItem('vocabSuffixes') || '';
-let isEditingSuffixes = false;
+let usageText = localStorage.getItem('vocabCorrectUsage') || '';
+let editingNoteType = null;
 let currentTab = 'learning';
 let highlightedWordId = null;
 const pinnedVisibleIds = new Set();
 let currentPage = 0;
+let notePage = 0;
 
 function getRowsPerPage() {
   const availableHeight = window.innerHeight - 225;
   const rowHeight = window.innerWidth <= 640 ? 30 : 34;
   return Math.max(5, Math.min(12, Math.floor(availableHeight / rowHeight)));
+}
+
+function getLinesPerNotePage() {
+  const availableHeight = window.innerHeight - 210;
+  const lineHeight = 22.4;
+  return Math.max(8, Math.floor(availableHeight / lineHeight));
+}
+
+function paginateNoteContent(rawText) {
+  const linesPerPage = getLinesPerNotePage();
+  const maxCharsPerLine = window.innerWidth <= 640 ? 46 : 92;
+  const rawLines = rawText.split(/\r?\n/);
+  const visualLines = [];
+
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = rawLines[i];
+    if (line.length <= maxCharsPerLine) {
+      visualLines.push(line);
+    } else {
+      let remaining = line;
+      while (remaining.length > maxCharsPerLine) {
+        let cut = remaining.lastIndexOf(' ', maxCharsPerLine);
+        if (cut <= 0) cut = maxCharsPerLine;
+        visualLines.push(remaining.slice(0, cut));
+        remaining = remaining.slice(cut).trimStart();
+      }
+      if (remaining.length > 0) visualLines.push(remaining);
+    }
+  }
+
+  const pages = [];
+  for (let p = 0; p < visualLines.length; p += linesPerPage) {
+    pages.push(visualLines.slice(p, p + linesPerPage).join('\n'));
+  }
+  return pages.length > 0 ? pages : [''];
 }
 
 window.addEventListener('storage', function(e) {
@@ -19,15 +56,22 @@ window.addEventListener('storage', function(e) {
   }
   if (e.key === 'vocabSuffixes' && e.newValue !== null) {
     suffixText = e.newValue;
-    if (!isEditingSuffixes) renderSuffixes();
+    if (editingNoteType !== 'suffixes' && currentTab === 'suffixes') renderNotePage('suffixes');
+  }
+  if (e.key === 'vocabCorrectUsage' && e.newValue !== null) {
+    usageText = e.newValue;
+    if (editingNoteType !== 'usage' && currentTab === 'usage') renderNotePage('usage');
   }
 });
 
-function scrollToTableTop() {
-  const tableEl = document.getElementById('tableWrapper');
-  if (tableEl) {
-    tableEl.scrollTop = 0;
-    tableEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+function scrollToContentTop() {
+  const activeId = currentTab === 'suffixes'
+    ? 'suffixViewBox'
+    : (currentTab === 'usage' ? 'usageViewBox' : 'tableWrapper');
+  const el = document.getElementById(activeId);
+  if (el) {
+    el.scrollTop = 0;
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -60,90 +104,127 @@ function switchTab(tab) {
   pinnedVisibleIds.clear();
   currentTab = tab;
   currentPage = 0;
+  notePage = 0;
+  editingNoteType = null;
   hideNotice();
 
   document.getElementById('tabLearning').classList.toggle('active', tab === 'learning');
   document.getElementById('tabCompleted').classList.toggle('active', tab === 'completed');
   document.getElementById('tabRemoved').classList.toggle('active', tab === 'removed');
   document.getElementById('tabSuffixes').classList.toggle('active', tab === 'suffixes');
+  document.getElementById('tabUsage').classList.toggle('active', tab === 'usage');
 
   const isTableTab = tab === 'learning' || tab === 'completed';
   document.getElementById('controlsRow').style.display = isTableTab ? 'flex' : 'none';
   document.getElementById('tableWrapper').style.display = isTableTab ? 'block' : 'none';
   document.getElementById('removedWrapper').style.display = tab === 'removed' ? 'block' : 'none';
   document.getElementById('suffixesWrapper').style.display = tab === 'suffixes' ? 'flex' : 'none';
+  document.getElementById('usageWrapper').style.display = tab === 'usage' ? 'flex' : 'none';
 
-  if (tab === 'suffixes') {
-    renderSuffixes();
-  }
   renderTable();
 }
 
-function renderSuffixes() {
-  const viewBox = document.getElementById('suffixViewBox');
-  const editBox = document.getElementById('suffixEditBox');
-  const editBtn = document.getElementById('suffixEditBtn');
-  const saveBtn = document.getElementById('suffixSaveBtn');
-  const cancelBtn = document.getElementById('suffixCancelBtn');
+// Notes View, Edit & Pagination Functions (Suffixes & Correct Usage)
+function getNoteElements(noteType) {
+  const prefix = noteType === 'usage' ? 'usage' : 'suffix';
+  return {
+    viewBox: document.getElementById(prefix + 'ViewBox'),
+    editBox: document.getElementById(prefix + 'EditBox'),
+    editBtn: document.getElementById(prefix + 'EditBtn'),
+    saveBtn: document.getElementById(prefix + 'SaveBtn'),
+    cancelBtn: document.getElementById(prefix + 'CancelBtn')
+  };
+}
 
-  if (isEditingSuffixes) {
-    viewBox.style.display = 'none';
-    editBox.style.display = 'block';
-    editBtn.style.display = 'none';
-    saveBtn.style.display = 'inline-block';
-    cancelBtn.style.display = 'inline-block';
-  } else {
-    editBox.style.display = 'none';
-    viewBox.style.display = 'block';
-    editBtn.style.display = 'inline-block';
-    saveBtn.style.display = 'none';
-    cancelBtn.style.display = 'none';
+function renderNotePage(noteType) {
+  const els = getNoteElements(noteType);
+  const isEditing = editingNoteType === noteType;
+  const fullText = noteType === 'usage' ? usageText : suffixText;
+  const placeholder = noteType === 'usage'
+    ? 'No correct usage notes added yet. Click "Edit" to write your notes.'
+    : 'No suffixes notes added yet. Click "Edit" to write your notes.';
 
-    if (suffixText.trim()) {
-      viewBox.textContent = suffixText;
-      viewBox.style.color = '#1e293b';
-    } else {
-      viewBox.textContent = 'No suffixes notes added yet. Click "Edit" to write your notes.';
-      viewBox.style.color = '#64748b';
-    }
+  if (isEditing) {
+    els.viewBox.style.display = 'none';
+    els.editBox.style.display = 'block';
+    els.editBtn.style.display = 'none';
+    els.saveBtn.style.display = 'inline-block';
+    els.cancelBtn.style.display = 'inline-block';
+    renderPagination(0, 0, true);
+    return;
   }
+
+  els.editBox.style.display = 'none';
+  els.viewBox.style.display = 'block';
+  els.editBtn.style.display = 'inline-block';
+  els.saveBtn.style.display = 'none';
+  els.cancelBtn.style.display = 'none';
+
+  if (!fullText.trim()) {
+    els.viewBox.textContent = placeholder;
+    els.viewBox.style.color = '#64748b';
+    renderPagination(0, 0, true);
+    return;
+  }
+
+  const pages = paginateNoteContent(fullText);
+  if (notePage >= pages.length) notePage = Math.max(0, pages.length - 1);
+
+  els.viewBox.textContent = pages[notePage];
+  els.viewBox.style.color = '#1e293b';
+  renderPagination(pages.length, notePage + 1, true);
 }
 
-function enableSuffixEdit() {
-  isEditingSuffixes = true;
-  const editBox = document.getElementById('suffixEditBox');
-  editBox.value = suffixText;
-  renderSuffixes();
-  editBox.focus();
+function enableNoteEdit(noteType) {
+  editingNoteType = noteType;
+  const els = getNoteElements(noteType);
+  els.editBox.value = noteType === 'usage' ? usageText : suffixText;
+  renderNotePage(noteType);
+  els.editBox.focus();
 }
 
-function cancelSuffixEdit() {
-  isEditingSuffixes = false;
-  renderSuffixes();
+function cancelNoteEdit(noteType) {
+  editingNoteType = null;
+  renderNotePage(noteType);
 }
 
-async function saveSuffixText() {
-  const editBox = document.getElementById('suffixEditBox');
-  const saveBtn = document.getElementById('suffixSaveBtn');
-  suffixText = editBox.value;
-  isEditingSuffixes = false;
-  renderSuffixes();
+async function saveNoteText(noteType) {
+  const els = getNoteElements(noteType);
+  const updated = els.editBox.value;
+  if (noteType === 'usage') {
+    usageText = updated;
+  } else {
+    suffixText = updated;
+  }
+  editingNoteType = null;
+  notePage = 0;
+  renderNotePage(noteType);
 
-  saveBtn.disabled = true;
-  await pushSuffixesToGitHub(suffixText);
-  saveBtn.disabled = false;
+  els.saveBtn.disabled = true;
+  await pushNoteToGitHub(noteType, updated);
+  els.saveBtn.disabled = false;
 }
 
 function nextPage() {
-  currentPage += 1;
-  renderTable();
-  scrollToTableTop();
+  if (currentTab === 'suffixes' || currentTab === 'usage') {
+    notePage += 1;
+    renderNotePage(currentTab);
+  } else {
+    currentPage += 1;
+    renderTable();
+  }
+  scrollToContentTop();
 }
 
 function prevPage() {
-  currentPage = Math.max(0, currentPage - 1);
-  renderTable();
-  scrollToTableTop();
+  if (currentTab === 'suffixes' || currentTab === 'usage') {
+    notePage = Math.max(0, notePage - 1);
+    renderNotePage(currentTab);
+  } else {
+    currentPage = Math.max(0, currentPage - 1);
+    renderTable();
+  }
+  scrollToContentTop();
 }
 
 function showNotice(html, isInfo) {
@@ -178,7 +259,7 @@ function locateExistingWord(id) {
 
   highlightedWordId = id;
   renderTable();
-  scrollToTableTop();
+  scrollToContentTop();
   setTimeout(function() { highlightedWordId = null; }, 2000);
 }
 
@@ -190,7 +271,7 @@ function moveExistingToLearn(id) {
   document.getElementById('clearInputBtn').style.display = 'none';
   target.done = false;
   target.removed = false;
-  words = [target, ...words.filter(function(w) { return w.id !== id; })];
+  words = [target].concat(words.filter(function(w) { return w.id !== id; }));
   highlightedWordId = id;
   switchTab('learning');
   queueGitHubSync(false);
@@ -204,8 +285,8 @@ async function processBulkWordText(rawText, sourceLabel, progressCallback) {
   const candidates = [];
   let duplicateCount = 0;
 
-  for (const token of rawTokens) {
-    const formatted = formatWord(token);
+  for (let i = 0; i < rawTokens.length; i++) {
+    const formatted = formatWord(rawTokens[i]);
     if (!formatted) continue;
     const key = formatted.toLowerCase();
 
@@ -242,9 +323,9 @@ async function processBulkWordText(rawText, sourceLabel, progressCallback) {
       })
     );
 
-    for (const r of results) {
-      if (r.valid) validNewWords.push(r.word);
-      else invalidWords.push(r.word);
+    for (let j = 0; j < results.length; j++) {
+      if (results[j].valid) validNewWords.push(results[j].word);
+      else invalidWords.push(results[j].word);
     }
   }
 
@@ -265,7 +346,7 @@ async function processBulkWordText(rawText, sourceLabel, progressCallback) {
 
     document.getElementById('wordInput').value = '';
     document.getElementById('clearInputBtn').style.display = 'none';
-    words = [...entriesToAdd, ...words];
+    words = [].concat(entriesToAdd, words);
     highlightedWordId = entriesToAdd[0].id;
     switchTab('learning');
     queueGitHubSync(false);
@@ -536,7 +617,7 @@ function deleteWord(id) {
   pinnedVisibleIds.delete(id);
   item.removed = true;
   item.done = false;
-  words = [item, ...words.filter(function(w) { return w.id !== id; })];
+  words = [item].concat(words.filter(function(w) { return w.id !== id; }));
   queueGitHubSync(false);
 }
 
@@ -603,10 +684,11 @@ function updateRatingFilterOptions(tabWords) {
   return select.value;
 }
 
-function renderPagination(totalFiltered, endIdx) {
+function renderPagination(totalItems, currentEndOrPage, isNoteMode) {
   const bar = document.getElementById('paginationBar');
-  const hasPrev = currentPage > 0;
-  const hasNext = endIdx < totalFiltered;
+  const activeIdx = isNoteMode ? notePage : currentPage;
+  const hasPrev = activeIdx > 0;
+  const hasNext = currentEndOrPage < totalItems;
 
   if (!hasPrev && !hasNext) {
     bar.classList.remove('visible');
@@ -618,9 +700,13 @@ function renderPagination(totalFiltered, endIdx) {
   if (hasPrev) buttonsHTML += '<button class="btn-page" onclick="prevPage()">← Less</button>';
   if (hasNext) buttonsHTML += '<button class="btn-page" onclick="nextPage()">More →</button>';
 
+  const infoText = isNoteMode
+    ? 'Page ' + currentEndOrPage + ' of ' + totalItems
+    : 'Showing ' + currentEndOrPage + ' of ' + totalItems;
+
   bar.innerHTML =
     '<div class="page-buttons">' + buttonsHTML + '</div>' +
-    '<span class="page-info">Showing ' + endIdx + ' of ' + totalFiltered + '</span>';
+    '<span class="page-info">' + infoText + '</span>';
   bar.classList.add('visible');
 }
 
@@ -637,13 +723,13 @@ function renderTable() {
   document.getElementById('statsText').textContent =
     'Total: ' + (toLearn.length + completed.length) + ' | Learning: ' + toLearn.length + ' | Completed: ' + completed.length;
 
-  if (currentTab === 'suffixes') {
-    renderPagination(0, 0);
+  if (currentTab === 'suffixes' || currentTab === 'usage') {
+    renderNotePage(currentTab);
     return;
   }
 
   if (currentTab === 'removed') {
-    renderPagination(0, 0);
+    renderPagination(0, 0, false);
     const removedBox = document.getElementById('removedWrapper');
     if (removed.length === 0) {
       removedBox.innerHTML = '<div class="empty-state">No removed words.</div>';
@@ -684,7 +770,7 @@ function renderTable() {
       ? 'No matching word in this tab — press <strong>Enter</strong> or click <strong>+ Add</strong> to add it.'
       : 'No words match your current filter.';
     tbody.innerHTML = '<tr><td colspan="4" class="empty-state">' + emptyMsg + '</td></tr>';
-    renderPagination(0, 0);
+    renderPagination(0, 0, false);
     return;
   }
 
@@ -696,7 +782,7 @@ function renderTable() {
   const endIdx = Math.min(filtered.length, startIdx + pageSize);
   const visibleItems = filtered.slice(startIdx, endIdx);
 
-  renderPagination(filtered.length, endIdx);
+  renderPagination(filtered.length, endIdx, false);
 
   tbody.innerHTML = visibleItems.map(function(item) {
     const safeWord = item.word.replace(/'/g, "\\'");
@@ -737,4 +823,5 @@ window.addEventListener('resize', function() { renderTable(); });
 
 renderTable();
 pullFromGitHub();
-pullSuffixesFromGitHub();
+pullNoteFromGitHub('suffixes');
+pullNoteFromGitHub('usage');
