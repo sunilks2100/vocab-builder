@@ -169,7 +169,9 @@ async function pullNoteFromGitHub(noteType) {
     if (typeof renderNotePage === 'function' && currentTab === noteType) {
       renderNotePage(noteType);
     }
-  } catch (e) {}
+  } catch (e) {
+    console.error('Pull Note Error:', e);
+  }
 }
 
 async function pushNoteToGitHub(noteType, textToSave) {
