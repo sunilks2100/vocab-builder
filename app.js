@@ -236,9 +236,63 @@ function applyRichHighlight() {
   sel.removeAllRanges();
 }
 
+// Smooth scroll pagination inside the Edit box while keeping ~3 lines (70px) of context overlap
+function getEditorStepSize(editor) {
+  const overlapPx = 70; // ~3 lines of context kept visible from previous/next screen
+  return Math.max(100, editor.clientHeight - overlapPx);
+}
+
+function updateEditorPagination(noteType) {
+  const bar = document.getElementById('paginationBar');
+  if (editingNoteType !== noteType || currentTab !== noteType) return;
+
+  const editor = document.getElementById(noteType + 'EditBox');
+  if (!editor) return;
+
+  const maxScroll = Math.max(0, editor.scrollHeight - editor.clientHeight);
+  if (maxScroll <= 10) {
+    bar.classList.remove('visible');
+    bar.innerHTML = '';
+    return;
+  }
+
+  const hasPrev = editor.scrollTop > 8;
+  const hasNext = editor.scrollTop < maxScroll - 8;
+
+  const step = getEditorStepSize(editor);
+  const totalSections = Math.max(1, Math.ceil(maxScroll / step) + 1);
+  const currentSection = !hasNext
+    ? totalSections
+    : Math.min(totalSections, Math.floor((editor.scrollTop + step * 0.4) / step) + 1);
+
+  let buttonsHTML = '';
+  if (hasPrev) buttonsHTML += '<button class="btn-page" onmousedown="event.preventDefault(); prevPage()">← Less</button>';
+  if (hasNext) buttonsHTML += '<button class="btn-page" onmousedown="event.preventDefault(); nextPage()">More →</button>';
+
+  bar.innerHTML =
+    '<div class="page-buttons">' + buttonsHTML + '</div>' +
+    '<span class="page-info">Section ' + currentSection + ' of ' + totalSections + '</span>';
+  bar.classList.add('visible');
+}
+
+function scrollEditorWithOverlap(noteType, direction) {
+  const editor = document.getElementById(noteType + 'EditBox');
+  if (!editor) return;
+
+  const step = getEditorStepSize(editor);
+  const maxScroll = Math.max(0, editor.scrollHeight - editor.clientHeight);
+  const targetTop = Math.max(0, Math.min(maxScroll, editor.scrollTop + (direction * step)));
+
+  editor.scrollTo({ top: targetTop, behavior: 'smooth' });
+  setTimeout(function() { updateEditorPagination(noteType); }, 250);
+  setTimeout(function() { updateEditorPagination(noteType); }, 500);
+}
+
 document.addEventListener('DOMContentLoaded', function() {
   const editors = document.querySelectorAll('.rich-editor');
   editors.forEach(function(editor) {
+    const noteType = editor.id.replace('EditBox', '');
+
     editor.addEventListener('paste', function(e) {
       e.preventDefault();
       const htmlData = e.clipboardData ? e.clipboardData.getData('text/html') : '';
@@ -250,6 +304,15 @@ document.addEventListener('DOMContentLoaded', function() {
       } else if (textData) {
         document.execCommand('insertText', false, textData);
       }
+      setTimeout(function() { updateEditorPagination(noteType); }, 50);
+    });
+
+    editor.addEventListener('input', function() {
+      updateEditorPagination(noteType);
+    });
+
+    editor.addEventListener('scroll', function() {
+      updateEditorPagination(noteType);
     });
   });
 });
@@ -367,7 +430,7 @@ function renderNotePage(noteType) {
     els.editBtn.style.display = 'none';
     els.saveBtn.style.display = 'inline-block';
     els.cancelBtn.style.display = 'inline-block';
-    renderPagination(0, 0, true);
+    setTimeout(function() { updateEditorPagination(noteType); }, 30);
     return;
   }
 
@@ -403,7 +466,9 @@ function enableNoteEdit(noteType) {
   renderNotePage(noteType);
   const els = getNoteElements(noteType);
   els.editBox.innerHTML = normalizeStoredNoteHtml(noteTexts[noteType] || '');
+  els.editBox.scrollTop = 0;
   els.editBox.focus();
+  setTimeout(function() { updateEditorPagination(noteType); }, 40);
 }
 
 function cancelNoteEdit(noteType) {
@@ -427,6 +492,10 @@ async function saveNoteText(noteType) {
 
 function nextPage() {
   if (isNoteTab(currentTab)) {
+    if (editingNoteType === currentTab) {
+      scrollEditorWithOverlap(currentTab, 1);
+      return;
+    }
     notePage += 1;
     renderNotePage(currentTab);
   } else {
@@ -438,6 +507,10 @@ function nextPage() {
 
 function prevPage() {
   if (isNoteTab(currentTab)) {
+    if (editingNoteType === currentTab) {
+      scrollEditorWithOverlap(currentTab, -1);
+      return;
+    }
     notePage = Math.max(0, notePage - 1);
     renderNotePage(currentTab);
   } else {
@@ -1061,7 +1134,13 @@ function renderTable() {
   }).join('');
 }
 
-window.addEventListener('resize', function() { renderTable(); });
+window.addEventListener('resize', function() {
+  if (editingNoteType) {
+    updateEditorPagination(editingNoteType);
+  } else {
+    renderTable();
+  }
+});
 
 renderTable();
 pullFromGitHub();
