@@ -1,104 +1,128 @@
 [
   {
+    "id": 1798870530907.2485,
+    "word": "Do",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
     "id": 1798869878334.7935,
     "word": "Cynical",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869867152.7346,
     "word": "Occasions",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869861954.9778,
     "word": "Propriety",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869850836.1438,
     "word": "Inhibit",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869840641.7126,
     "word": "Futile",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869828105.3027,
     "word": "Monotonous",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869799450.3074,
     "word": "Amorous",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869799451.356,
     "word": "Conquest",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869799452.8015,
     "word": "Obnoxious",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869754724.7073,
     "word": "Ruthless",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869754725.77,
     "word": "Conceit",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798869714689.3972,
     "word": "Environment",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798867241564.5261,
     "word": "Content",
     "rating": 0,
-    "done": true
+    "done": true,
+    "removed": false
   },
   {
     "id": 1798827906573.0996,
     "word": "Regalia",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798825251279,
     "word": "Matrimony",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798825226658,
     "word": "Paternal",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   },
   {
     "id": 1798825184441,
     "word": "Pathology",
     "rating": 0,
-    "done": false
+    "done": false,
+    "removed": false
   }
 ]
