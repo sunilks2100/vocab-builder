@@ -2,9 +2,6 @@ let words = deduplicateWords(JSON.parse(localStorage.getItem('vocabWords')) || [
 let currentTab = 'learning';
 let highlightedWordId = null;
 const pinnedVisibleIds = new Set();
-
-let lastDeleted = null;
-let undoTimer = null;
 let currentPage = 0;
 
 function getRowsPerPage() {
@@ -57,8 +54,17 @@ function switchTab(tab) {
   pinnedVisibleIds.clear();
   currentTab = tab;
   currentPage = 0;
+  hideNotice();
+
   document.getElementById('tabLearning').classList.toggle('active', tab === 'learning');
   document.getElementById('tabCompleted').classList.toggle('active', tab === 'completed');
+  document.getElementById('tabRemoved').classList.toggle('active', tab === 'removed');
+
+  const isRemovedTab = tab === 'removed';
+  document.getElementById('controlsRow').style.display = isRemovedTab ? 'none' : 'flex';
+  document.getElementById('tableWrapper').style.display = isRemovedTab ? 'none' : 'block';
+  document.getElementById('removedWrapper').style.display = isRemovedTab ? 'block' : 'none';
+
   renderTable();
 }
 
@@ -88,7 +94,7 @@ function hideNotice() {
 
 function locateExistingWord(id) {
   hideNotice();
-  const target = words.find(w => w.id === id);
+  const target = words.find(w => w.id === id && !w.removed);
   if (!target) return;
 
   document.getElementById('wordInput').value = '';
@@ -97,11 +103,9 @@ function locateExistingWord(id) {
   pinnedVisibleIds.clear();
 
   const targetTab = target.done ? 'completed' : 'learning';
-  currentTab = targetTab;
-  document.getElementById('tabLearning').classList.toggle('active', targetTab === 'learning');
-  document.getElementById('tabCompleted').classList.toggle('active', targetTab === 'completed');
+  switchTab(targetTab);
 
-  const tabList = words.filter(w => !!w.done === !!target.done);
+  const tabList = words.filter(w => !w.removed && !!w.done === !!target.done);
   const indexInTab = tabList.findIndex(w => w.id === id);
   const pageSize = getRowsPerPage();
   currentPage = indexInTab >= 0 ? Math.floor(indexInTab / pageSize) : 0;
@@ -119,6 +123,7 @@ function moveExistingToLearn(id) {
   document.getElementById('wordInput').value = '';
   document.getElementById('clearInputBtn').style.display = 'none';
   target.done = false;
+  target.removed = false;
   words = [target, ...words.filter(w => w.id !== id)];
   highlightedWordId = id;
   switchTab('learning');
@@ -126,10 +131,9 @@ function moveExistingToLearn(id) {
   setTimeout(function() { highlightedWordId = null; }, 2000);
 }
 
-// Shared batch import processor for both "Add from File" and "Add Multiple Words" popup
 async function processBulkWordText(rawText, sourceLabel, progressCallback) {
   const rawTokens = rawText.split(/[\r\n,]+/);
-  const existingKeys = new Set(words.map(w => w.word.toLowerCase()));
+  const activeKeys = new Set(words.filter(w => !w.removed).map(w => w.word.toLowerCase()));
   const seenInBatch = new Set();
   const candidates = [];
   let duplicateCount = 0;
@@ -139,7 +143,7 @@ async function processBulkWordText(rawText, sourceLabel, progressCallback) {
     if (!formatted) continue;
     const key = formatted.toLowerCase();
 
-    if (existingKeys.has(key) || seenInBatch.has(key)) {
+    if (activeKeys.has(key) || seenInBatch.has(key)) {
       duplicateCount++;
       continue;
     }
@@ -180,12 +184,16 @@ async function processBulkWordText(rawText, sourceLabel, progressCallback) {
 
   if (validNewWords.length > 0) {
     const now = Date.now();
+    const validLowerSet = new Set(validNewWords.map(w => w.toLowerCase()));
+    words = words.filter(w => !(w.removed && validLowerSet.has(w.word.toLowerCase())));
+
     const entriesToAdd = validNewWords.map(function(w, idx) {
       return {
         id: now + idx + Math.random(),
         word: w,
         rating: 0,
-        done: false
+        done: false,
+        removed: false
       };
     });
 
@@ -213,7 +221,6 @@ async function processBulkWordText(rawText, sourceLabel, progressCallback) {
   showNotice('<span>' + parts.join(' • ') + '</span>', validNewWords.length > 0);
 }
 
-// File Import Handlers
 function triggerFileUpload() {
   isFilePickerOpen = true;
   if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
@@ -257,7 +264,6 @@ async function handleFileUpload(event) {
   }
 }
 
-// Bulk Popup Modal Handlers
 function openBulkModal() {
   document.getElementById('bulkStatus').textContent = '';
   document.getElementById('bulkModal').classList.add('open');
@@ -314,7 +320,6 @@ async function submitBulkWords() {
   }
 }
 
-// Single Word Add Handler
 async function addWord(overrideWord = null) {
   const input = document.getElementById('wordInput');
   const clearBtn = document.getElementById('clearInputBtn');
@@ -323,7 +328,7 @@ async function addWord(overrideWord = null) {
   const formattedWord = formatWord(rawText);
   if (!formattedWord) return;
 
-  const existing = words.find(w => w.word.toLowerCase() === formattedWord.toLowerCase());
+  const existing = words.find(w => !w.removed && w.word.toLowerCase() === formattedWord.toLowerCase());
   if (existing) {
     locateExistingWord(existing.id);
     if (existing.done) {
@@ -361,14 +366,17 @@ async function addWord(overrideWord = null) {
       return;
     }
 
-    if (words.some(w => w.word.toLowerCase() === formattedWord.toLowerCase())) return;
+    if (words.some(w => !w.removed && w.word.toLowerCase() === formattedWord.toLowerCase())) return;
+
+    words = words.filter(w => !(w.removed && w.word.toLowerCase() === formattedWord.toLowerCase()));
 
     const newId = Date.now() + Math.random();
     words.unshift({
       id: newId,
       word: formattedWord,
       rating: 0,
-      done: false
+      done: false,
+      removed: false
     });
 
     input.value = '';
@@ -455,37 +463,19 @@ function toggleDone(id) {
 }
 
 function deleteWord(id) {
-  const idx = words.findIndex(w => w.id === id);
-  if (idx === -1) return;
+  const item = words.find(w => w.id === id);
+  if (!item) return;
 
-  lastDeleted = { item: { ...words[idx] }, index: idx };
   pinnedVisibleIds.delete(id);
-  words.splice(idx, 1);
+  item.removed = true;
+  item.done = false;
+  words = [item, ...words.filter(w => w.id !== id)];
   queueGitHubSync(false);
-
-  const toast = document.getElementById('undoToast');
-  document.getElementById('undoText').textContent = 'Removed "' + lastDeleted.item.word + '"';
-  toast.classList.add('open');
-  if (undoTimer) clearTimeout(undoTimer);
-  undoTimer = setTimeout(function() {
-    toast.classList.remove('open');
-    lastDeleted = null;
-  }, 5000);
 }
 
-function undoDelete() {
-  if (!lastDeleted) return;
-  if (undoTimer) clearTimeout(undoTimer);
-  document.getElementById('undoToast').classList.remove('open');
-
-  if (!words.some(w => w.word.toLowerCase() === lastDeleted.item.word.toLowerCase())) {
-    const restoreIdx = Math.min(lastDeleted.index, words.length);
-    words.splice(restoreIdx, 0, lastDeleted.item);
-    highlightedWordId = lastDeleted.item.id;
-    queueGitHubSync(false);
-    setTimeout(function() { highlightedWordId = null; }, 2000);
-  }
-  lastDeleted = null;
+function permanentlyDeleteWord(id) {
+  words = words.filter(w => w.id !== id);
+  queueGitHubSync(false);
 }
 
 function renderStarsHTML(item) {
@@ -568,15 +558,36 @@ function renderPagination(totalFiltered, endIdx) {
 }
 
 function renderTable() {
-  const toLearn = words.filter(w => !w.done);
-  const completed = words.filter(w => w.done);
+  const toLearn = words.filter(w => !w.removed && !w.done);
+  const completed = words.filter(w => !w.removed && w.done);
+  const removed = words.filter(w => w.removed);
   const isMobile = window.innerWidth <= 640;
 
   document.getElementById('thAudio').textContent = isMobile ? 'Audio' : 'Pronunciation';
   document.getElementById('learnCount').textContent = toLearn.length;
   document.getElementById('doneCount').textContent = completed.length;
+  document.getElementById('removedCount').textContent = removed.length;
   document.getElementById('statsText').textContent =
-    'Total: ' + words.length + ' | Learning: ' + toLearn.length + ' | Completed: ' + completed.length;
+    'Total: ' + (toLearn.length + completed.length) + ' | Learning: ' + toLearn.length + ' | Completed: ' + completed.length;
+
+  if (currentTab === 'removed') {
+    renderPagination(0, 0);
+    const removedBox = document.getElementById('removedWrapper');
+    if (removed.length === 0) {
+      removedBox.innerHTML = '<div class="empty-state">No removed words.</div>';
+      return;
+    }
+    const chipsHTML = removed.map(function(item) {
+      return (
+        '<span class="removed-chip">' +
+          '<span>' + item.word + '</span>' +
+          '<button class="btn-perm-del" onclick="permanentlyDeleteWord(' + item.id + ')" title="Delete permanently">×</button>' +
+        '</span>'
+      );
+    }).join('');
+    removedBox.innerHTML = '<div class="removed-tags">' + chipsHTML + '</div>';
+    return;
+  }
 
   const tabWords = currentTab === 'learning' ? toLearn : completed;
   const ratingVal = updateRatingFilterOptions(tabWords);
@@ -642,7 +653,7 @@ function renderTable() {
         '<td class="actions-cell">' +
           '<div class="action-group">' +
             '<button class="pill-status ' + (item.done ? 'pill-done' : 'pill-learn') + '" onclick="toggleDone(' + item.id + ')" title="' + (item.done ? 'Move to Learn' : 'Mark Done') + '">' + doneLabel + '</button>' +
-            '<button class="btn-icon btn-del" onclick="deleteWord(' + item.id + ')" title="Delete">✕</button>' +
+            '<button class="btn-icon btn-del" onclick="deleteWord(' + item.id + ')" title="Move to Removed">✕</button>' +
           '</div>' +
         '</td>' +
       '</tr>'
