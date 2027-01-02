@@ -1,5 +1,621 @@
 [
   {
+    "id": 1798898557685.4565,
+    "word": "Outmoded",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557686.559,
+    "word": "Pedantic",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557687.3757,
+    "word": "Gradually",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557688.1067,
+    "word": "Usage",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557689.5251,
+    "word": "Square",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557690.953,
+    "word": "Explanatory",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557691.0986,
+    "word": "Pedant",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557692.0479,
+    "word": "Idiomatic",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557693.5085,
+    "word": "Colloquialism",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557694.6926,
+    "word": "Adheres",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557695.7136,
+    "word": "Infer",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557696.7383,
+    "word": "Designate",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557697.892,
+    "word": "Futurity",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557698.2126,
+    "word": "Sanction",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557699.4348,
+    "word": "Current",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557700.116,
+    "word": "Alumnae",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557701.9995,
+    "word": "Alumni",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557702.0298,
+    "word": "Dowager",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557703.9568,
+    "word": "Whined",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557704.0173,
+    "word": "Measures",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557705.7266,
+    "word": "Curative",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557706.3176,
+    "word": "Mused",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557707.1638,
+    "word": "Mite",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557708.6335,
+    "word": "Tick",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557709.2837,
+    "word": "Inmates",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557710.9397,
+    "word": "Repressions",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557711.2485,
+    "word": "Prescribed",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557712.3005,
+    "word": "Undue",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557713.1587,
+    "word": "Osteopath",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557714.7627,
+    "word": "Articulations",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557715.5007,
+    "word": "Pursued",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557716.947,
+    "word": "Chiropractor",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557717.4878,
+    "word": "Calluses",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557718.577,
+    "word": "Bunions",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557719.2258,
+    "word": "Fallen arches",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557720.5776,
+    "word": "Gerontologist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557721.7522,
+    "word": "Unconscious",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557722.17,
+    "word": "Psyche",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557723.2039,
+    "word": "Psychopathic",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557724.8643,
+    "word": "Psychopathy",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557725.4138,
+    "word": "Psychosomatic",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557726.9146,
+    "word": "Delineates",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557727.1633,
+    "word": "Backache",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557728.6633,
+    "word": "Automobile",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557729.133,
+    "word": "Insofar",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557730.534,
+    "word": "Thoroughly",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557731.072,
+    "word": "Psychopath",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557732.3784,
+    "word": "Censor",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557733.5066,
+    "word": "Sociopath",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557734.159,
+    "word": "Farfetched",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557735.6528,
+    "word": "Asthmatic",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557736.9075,
+    "word": "Approbation",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557737.5403,
+    "word": "Parlance",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557738.4165,
+    "word": "Psychoanalytic",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557739.04,
+    "word": "Psychotherapeutic",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557740.345,
+    "word": "Phenomena",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557741.8142,
+    "word": "Endodontist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557742.787,
+    "word": "Specially",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557743.2363,
+    "word": "Periodontist",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557744.173,
+    "word": "Thermometer",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557745.555,
+    "word": "Barometer",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557746.0464,
+    "word": "Sphygmomanometer",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557747.145,
+    "word": "Podiatric",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557748.1929,
+    "word": "Platypus",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557749.1626,
+    "word": "Sedentary",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557750.4653,
+    "word": "Anatomy",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557751.9116,
+    "word": "Chirography",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557752.4578,
+    "word": "Chiropractors",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557753.0627,
+    "word": "Penmanship",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557754.2283,
+    "word": "Chirographer",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557755.1162,
+    "word": "Chiromancy",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557756.5767,
+    "word": "Dentistry",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557757.192,
+    "word": "Photograph",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557758.6604,
+    "word": "Biography",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557759.778,
+    "word": "Senile",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557760.7732,
+    "word": "Senility",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557761.412,
+    "word": "Senior",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557762.29,
+    "word": "Senate",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557763.5825,
+    "word": "Illegible",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557764.974,
+    "word": "Obsolescent",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557765.426,
+    "word": "Slacks",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557766.6187,
+    "word": "Bodily",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557767.204,
+    "word": "Posterior",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557768.914,
+    "word": "Assiduously",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557769.2231,
+    "word": "Uncanny",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557770.7454,
+    "word": "Inexplicably",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557771.501,
+    "word": "Figuratively",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
+    "id": 1798898557772.6477,
+    "word": "Contemplated",
+    "rating": 0,
+    "done": false,
+    "removed": false
+  },
+  {
     "id": 1798896740833.4597,
     "word": "Ocular",
     "rating": 0,
