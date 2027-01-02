@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>English Vocabulary Scanner</title>
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body class="guest-mode">
 <div class="container">
@@ -37,18 +37,10 @@
     <button id="tabRemoved" class="tab-btn owner-only" onclick="switchTab('removed')">
       Removed (<span id="removedCount">0</span>)
     </button>
-    <button id="tabSuffixes" class="tab-btn" onclick="switchTab('suffixes')">
-      Suffixes
-    </button>
-    <button id="tabUsage" class="tab-btn" onclick="switchTab('usage')">
-      Correct Usage
-    </button>
-    <button id="tabSounds" class="tab-btn" onclick="switchTab('sounds')">
-      Sounds Rules
-    </button>
-    <button id="tabRoots" class="tab-btn" onclick="switchTab('roots')">
-      Roots
-    </button>
+    <button id="tabSuffixes" class="tab-btn" onclick="switchTab('suffixes')">Suffixes</button>
+    <button id="tabUsage" class="tab-btn" onclick="switchTab('usage')">Correct Usage</button>
+    <button id="tabSounds" class="tab-btn" onclick="switchTab('sounds')">Sounds Rules</button>
+    <button id="tabRoots" class="tab-btn" onclick="switchTab('roots')">Roots</button>
   </div>
 
   <div class="controls-row" id="controlsRow">
@@ -68,7 +60,6 @@
 
   <div id="noticeBar" class="notice-bar"></div>
 
-  <!-- Main Active Table (Learning & Completed) -->
   <div id="tableWrapper" class="table-wrapper">
     <table>
       <colgroup>
@@ -89,70 +80,80 @@
     </table>
   </div>
 
-  <!-- Removed Words Compact List View (Owner Only) -->
   <div id="removedWrapper" class="removed-wrapper" style="display:none;"></div>
 
-  <!-- Suffixes Editable Notes View -->
+  <!-- Suffixes Rich Notes View -->
   <div id="suffixesWrapper" class="suffixes-wrapper" style="display:none;">
     <div class="suffixes-header">
       <h2 class="suffixes-title">Suffixes Notes</h2>
       <div class="suffixes-actions owner-only">
+        <button id="suffixesBoldBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichFormat('bold')" title="Bold" style="display:none;"><strong>B</strong></button>
+        <button id="suffixesItalicBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichFormat('italic')" title="Italic" style="display:none;"><em>I</em></button>
+        <button id="suffixesHighlightBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichHighlight()" title="Highlight" style="display:none;"><mark class="note-mark">H</mark></button>
         <button id="suffixesEditBtn" class="btn-primary" onclick="enableNoteEdit('suffixes')">✏️ Edit</button>
         <button id="suffixesSaveBtn" class="btn-primary" onclick="saveNoteText('suffixes')" style="display:none;">✓ Save</button>
         <button id="suffixesCancelBtn" class="btn-secondary" onclick="cancelNoteEdit('suffixes')" style="display:none;">Cancel</button>
       </div>
     </div>
     <div id="suffixesViewBox" class="suffix-view-box"></div>
-    <textarea id="suffixesEditBox" class="suffix-edit-box" style="display:none;" placeholder="Write or paste your suffixes notes here..."></textarea>
+    <div id="suffixesEditBox" class="suffix-edit-box rich-editor" contenteditable="true" style="display:none;" data-placeholder="Write or paste formatted notes here..."></div>
   </div>
 
-  <!-- Correct Usage Editable Notes View -->
+  <!-- Correct Usage Rich Notes View -->
   <div id="usageWrapper" class="suffixes-wrapper" style="display:none;">
     <div class="suffixes-header">
       <h2 class="suffixes-title">Correct Usage Notes</h2>
       <div class="suffixes-actions owner-only">
+        <button id="usageBoldBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichFormat('bold')" title="Bold" style="display:none;"><strong>B</strong></button>
+        <button id="usageItalicBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichFormat('italic')" title="Italic" style="display:none;"><em>I</em></button>
+        <button id="usageHighlightBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichHighlight()" title="Highlight" style="display:none;"><mark class="note-mark">H</mark></button>
         <button id="usageEditBtn" class="btn-primary" onclick="enableNoteEdit('usage')">✏️ Edit</button>
         <button id="usageSaveBtn" class="btn-primary" onclick="saveNoteText('usage')" style="display:none;">✓ Save</button>
         <button id="usageCancelBtn" class="btn-secondary" onclick="cancelNoteEdit('usage')" style="display:none;">Cancel</button>
       </div>
     </div>
     <div id="usageViewBox" class="suffix-view-box"></div>
-    <textarea id="usageEditBox" class="suffix-edit-box" style="display:none;" placeholder="Write or paste correct usage examples and grammar notes here..."></textarea>
+    <div id="usageEditBox" class="suffix-edit-box rich-editor" contenteditable="true" style="display:none;" data-placeholder="Write or paste formatted notes here..."></div>
   </div>
 
-  <!-- Sounds Rules Editable Notes View -->
+  <!-- Sounds Rules Rich Notes View -->
   <div id="soundsWrapper" class="suffixes-wrapper" style="display:none;">
     <div class="suffixes-header">
       <h2 class="suffixes-title">Sounds Rules Notes</h2>
       <div class="suffixes-actions owner-only">
+        <button id="soundsBoldBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichFormat('bold')" title="Bold" style="display:none;"><strong>B</strong></button>
+        <button id="soundsItalicBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichFormat('italic')" title="Italic" style="display:none;"><em>I</em></button>
+        <button id="soundsHighlightBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichHighlight()" title="Highlight" style="display:none;"><mark class="note-mark">H</mark></button>
         <button id="soundsEditBtn" class="btn-primary" onclick="enableNoteEdit('sounds')">✏️ Edit</button>
         <button id="soundsSaveBtn" class="btn-primary" onclick="saveNoteText('sounds')" style="display:none;">✓ Save</button>
         <button id="soundsCancelBtn" class="btn-secondary" onclick="cancelNoteEdit('sounds')" style="display:none;">Cancel</button>
       </div>
     </div>
     <div id="soundsViewBox" class="suffix-view-box"></div>
-    <textarea id="soundsEditBox" class="suffix-edit-box" style="display:none;" placeholder="Write or paste pronunciation and sounds rules here..."></textarea>
+    <div id="soundsEditBox" class="suffix-edit-box rich-editor" contenteditable="true" style="display:none;" data-placeholder="Write or paste formatted notes here..."></div>
   </div>
 
-  <!-- Roots Editable Notes View -->
+  <!-- Roots Rich Notes View -->
   <div id="rootsWrapper" class="suffixes-wrapper" style="display:none;">
     <div class="suffixes-header">
       <h2 class="suffixes-title">Roots Notes</h2>
       <div class="suffixes-actions owner-only">
+        <button id="rootsBoldBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichFormat('bold')" title="Bold" style="display:none;"><strong>B</strong></button>
+        <button id="rootsItalicBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichFormat('italic')" title="Italic" style="display:none;"><em>I</em></button>
+        <button id="rootsHighlightBtn" class="btn-secondary fmt-btn" onmousedown="event.preventDefault(); applyRichHighlight()" title="Highlight" style="display:none;"><mark class="note-mark">H</mark></button>
         <button id="rootsEditBtn" class="btn-primary" onclick="enableNoteEdit('roots')">✏️ Edit</button>
         <button id="rootsSaveBtn" class="btn-primary" onclick="saveNoteText('roots')" style="display:none;">✓ Save</button>
         <button id="rootsCancelBtn" class="btn-secondary" onclick="cancelNoteEdit('roots')" style="display:none;">Cancel</button>
       </div>
     </div>
     <div id="rootsViewBox" class="suffix-view-box"></div>
-    <textarea id="rootsEditBox" class="suffix-edit-box" style="display:none;" placeholder="Write or paste word roots and etymology notes here..."></textarea>
+    <div id="rootsEditBox" class="suffix-edit-box rich-editor" contenteditable="true" style="display:none;" data-placeholder="Write or paste formatted notes here..."></div>
   </div>
 
   <div id="paginationBar" class="pagination-bar"></div>
 
 </div>
 
-<!-- Word Detail Popup Note Modal -->
 <div id="wordModal" class="modal-overlay" onclick="if(event.target===this) closeModal()">
   <div class="modal-card">
     <div class="modal-header">
@@ -167,7 +168,6 @@
   </div>
 </div>
 
-<!-- Add Multiple Words Popup Modal -->
 <div id="bulkModal" class="modal-overlay" onclick="if(event.target===this) closeBulkModal()">
   <div class="modal-card">
     <div class="modal-header">
@@ -187,8 +187,8 @@
   </div>
 </div>
 
-<script src="api.js?v=17"></script>
-<script src="sync.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="api.js?v=20"></script>
+<script src="sync.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
