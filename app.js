@@ -535,7 +535,6 @@ async function handleFileUpload(event) {
     return;
   }
 
-  // Give mobile network 400ms to wake back up after file dialog closes
   await new Promise(function(resolve) { setTimeout(resolve, 400); });
 
   const fileBtn = document.getElementById('fileBtn');
