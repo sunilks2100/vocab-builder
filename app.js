@@ -35,7 +35,6 @@ function getLinesPerNotePage() {
   return Math.max(8, Math.floor(availableHeight / lineHeight));
 }
 
-// Convert legacy plain-text notes (with **bold** or ==highlight==) to clean HTML
 function normalizeStoredNoteHtml(raw) {
   if (!raw) return '';
   const hasHtmlTags = /<(b|strong|i|em|u|mark|p|div|br|ul|ol|li|span)\b[^>]*>/i.test(raw);
@@ -49,10 +48,13 @@ function normalizeStoredNoteHtml(raw) {
   return escaped
     .replace(/==(.+?)==/g, '<mark class="note-mark">$1</mark>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\r?\n/g, '<br>');
+    .split(/\r?\n/)
+    .map(function(line) {
+      return line.trim() === '' ? '<div><br></div>' : '<div>' + line + '</div>';
+    })
+    .join('');
 }
 
-// Clean pasted HTML: strip external font-family, font-size, and background clutter while keeping bold, italic, underline, lists, and highlights
 function sanitizeRichHtml(dirtyHtml) {
   const temp = document.createElement('div');
   temp.innerHTML = dirtyHtml;
@@ -94,7 +96,6 @@ function sanitizeRichHtml(dirtyHtml) {
       const isUnderlineSpan = tag === 'SPAN' && textDec.includes('underline');
       const isHighlightSpan = (tag === 'SPAN' || tag === 'MARK') && bgColor && bgColor !== 'transparent' && bgColor !== 'rgba(0, 0, 0, 0)' && bgColor !== 'rgb(255, 255, 255)';
 
-      // Remove all inline styles & classes so app font & size stay uniform
       child.removeAttribute('style');
       child.removeAttribute('class');
 
@@ -125,7 +126,6 @@ function sanitizeRichHtml(dirtyHtml) {
   return temp.innerHTML;
 }
 
-// Paginate rich HTML blocks cleanly without breaking HTML tags mid-tag
 function paginateRichNoteHtml(rawContent) {
   const html = normalizeStoredNoteHtml(rawContent);
   const linesPerPage = getLinesPerNotePage();
@@ -138,23 +138,28 @@ function paginateRichNoteHtml(rawContent) {
   let inlineBuffer = '';
 
   function flushBuffer() {
-    if (inlineBuffer.trim() !== '') {
-      blocks.push('<div>' + inlineBuffer + '</div>');
+    if (inlineBuffer !== '') {
+      const splitLines = inlineBuffer.split(/\r?\n/);
+      for (let s = 0; s < splitLines.length; s++) {
+        const part = splitLines[s];
+        blocks.push(part.trim() === '' ? '<div><br></div>' : '<div>' + part + '</div>');
+      }
+      inlineBuffer = '';
     }
-    inlineBuffer = '';
   }
 
   Array.from(container.childNodes).forEach(function(node) {
     if (node.nodeType === Node.TEXT_NODE) {
-      inlineBuffer += node.textContent
+      const safeText = node.textContent
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
+      inlineBuffer += safeText;
     } else if (node.nodeType === Node.ELEMENT_NODE) {
       const tag = node.tagName.toUpperCase();
       if (tag === 'BR') {
-        blocks.push(inlineBuffer.trim() !== '' ? '<div>' + inlineBuffer + '</div>' : '<div><br></div>');
-        inlineBuffer = '';
+        flushBuffer();
+        blocks.push('<div><br></div>');
       } else if (tag === 'DIV' || tag === 'P' || tag === 'LI') {
         flushBuffer();
         const inner = node.innerHTML.trim();
@@ -231,7 +236,6 @@ function applyRichHighlight() {
   sel.removeAllRanges();
 }
 
-// Attach paste sanitizer to all rich editors so pasted text keeps app font & size while keeping bold/italic/highlight
 document.addEventListener('DOMContentLoaded', function() {
   const editors = document.querySelectorAll('.rich-editor');
   editors.forEach(function(editor) {
@@ -396,9 +400,9 @@ function renderNotePage(noteType) {
 function enableNoteEdit(noteType) {
   if (!isWriteModeEnabled()) return;
   editingNoteType = noteType;
+  renderNotePage(noteType);
   const els = getNoteElements(noteType);
   els.editBox.innerHTML = normalizeStoredNoteHtml(noteTexts[noteType] || '');
-  renderNotePage(noteType);
   els.editBox.focus();
 }
 
