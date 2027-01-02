@@ -21,9 +21,10 @@ function detectRepoFromUrl() {
   return { owner: '', repo: '' };
 }
 
-function isAdminUrlRequested() {
-  const params = new URLSearchParams(window.location.search);
-  return params.has('admin') || window.location.hash === '#admin';
+function isExactAdminUrl() {
+  const search = window.location.search;
+  const hash = window.location.hash;
+  return search === '?admin' || hash === '#admin';
 }
 
 const detected = detectRepoFromUrl();
@@ -38,17 +39,21 @@ function hasAdminToken() {
   return Boolean(ghConfig.token && ghConfig.token.trim().length > 0);
 }
 
+function isWriteModeEnabled() {
+  return hasAdminToken() || isExactAdminUrl();
+}
+
 function applyAccessModeUI() {
-  const isOwner = hasAdminToken();
-  document.body.classList.toggle('guest-mode', !isOwner);
+  const writeEnabled = isWriteModeEnabled();
+  document.body.classList.toggle('guest-mode', !writeEnabled);
 
   const input = document.getElementById('wordInput');
   if (input) {
-    input.placeholder = isOwner ? 'Search or add word...' : 'Search word...';
+    input.placeholder = writeEnabled ? 'Search or add word...' : 'Search word...';
   }
 
-  // Open settings panel ONLY when ?admin is in the URL and no token is saved yet
-  if (!isOwner && isAdminUrlRequested()) {
+  // When ?admin is used without a saved token yet, open the token box so you can paste & save it
+  if (isExactAdminUrl() && !hasAdminToken()) {
     document.getElementById('settingsPanel').classList.add('open');
   }
 }
@@ -65,11 +70,11 @@ function getGitHubApiUrl(filename) {
 }
 
 function scheduleError(text, openPanel, immediate) {
-  if (isFilePickerOpen || !hasAdminToken()) return;
+  if (isFilePickerOpen || !isWriteModeEnabled()) return;
   if (errorDelayTimer) clearTimeout(errorDelayTimer);
 
   const displayFn = function() {
-    if (isFilePickerOpen || !hasAdminToken()) return;
+    if (isFilePickerOpen || !isWriteModeEnabled()) return;
     const el = document.getElementById('syncStatus');
     el.textContent = text;
     el.className = 'status-badge status-error';
@@ -203,7 +208,7 @@ async function pullNoteFromGitHub(noteType) {
 }
 
 async function pushNoteToGitHub(noteType, textToSave) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
 
   const isUsage = noteType === 'usage';
   const filename = isUsage ? 'correct_usage.txt' : 'suffixes.txt';
@@ -212,6 +217,11 @@ async function pushNoteToGitHub(noteType, textToSave) {
 
   localStorage.setItem(storageKey, textToSave);
   if (!ghConfig.owner || !ghConfig.repo) return;
+
+  if (!hasAdminToken()) {
+    scheduleError('Token required to save to GitHub', true, true);
+    return;
+  }
 
   const base64Content = btoa(unescape(encodeURIComponent(textToSave)));
   const currentSha = isUsage ? usageFileSha : suffixFileSha;
@@ -252,7 +262,7 @@ async function pushNoteToGitHub(noteType, textToSave) {
 }
 
 function queueGitHubSync(immediate) {
-  if (!hasAdminToken()) return;
+  if (!isWriteModeEnabled()) return;
 
   words = deduplicateWords(words);
   hasUnsyncedChanges = true;
@@ -260,6 +270,11 @@ function queueGitHubSync(immediate) {
   renderTable();
 
   if (isFilePickerOpen) return;
+
+  if (!hasAdminToken()) {
+    scheduleError('Token required to save to GitHub', true, true);
+    return;
+  }
 
   if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
   syncDebounceTimer = setTimeout(function() {
